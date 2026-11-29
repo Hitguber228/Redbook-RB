@@ -64,6 +64,11 @@ class RedBookApp:
         self.page.padding = 0
         self.page.spacing = 0
         self.page.on_keyboard_event = self._on_keyboard_event
+        self.page.fonts = {
+            "Literata": "/fonts/Literata-Regular.ttf",
+            "Literata-Italic": "/fonts/Literata-Italic.ttf",
+            "Golos Text": "/fonts/GolosText-Regular.ttf",
+        }
 
         self.page.theme = ft.Theme(
             color_scheme_seed=AppColors.PRIMARY,
@@ -105,8 +110,8 @@ class RedBookApp:
                 tight=True,
                 spacing=2,
                 controls=[
-                    self._build_lang_btn("ru", "РУС", "/flags/flag_ru.png", lang == "ru", tokens),
-                    self._build_lang_btn("be", "БЕЛ", "/flags/flag_by.png", lang == "be", tokens),
+                    self._build_lang_btn("ru", "РУС", lang == "ru", tokens),
+                    self._build_lang_btn("be", "БЕЛ", lang == "be", tokens),
                     ft.Container(
                         width=1,
                         height=16,
@@ -158,36 +163,23 @@ class RedBookApp:
             ),
         )
 
-    def _build_lang_btn(self, code: str, label: str, flag_src: str, is_active: bool, tokens: dict) -> ft.Control:
+    def _build_lang_btn(self, code: str, label: str, is_active: bool, tokens: dict) -> ft.Control:
         is_dark = tokens["is_dark"]
         inactive_fg = tokens["text_secondary"] if is_dark else ft.Colors.with_opacity(0.85, tokens["on_primary"])
         active_fg = tokens["primary"]
         return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+            padding=ft.Padding.symmetric(horizontal=10, vertical=5),
             border_radius=8,
             bgcolor=tokens["surface_card"] if is_active else ft.Colors.TRANSPARENT,
             animate=ft.Animation(150, ft.AnimationCurve.EASE_OUT),
             ink=True,
             tooltip="Русский язык" if code == "ru" else "Беларуская мова",
             on_click=lambda e, c=code: self._set_language(c),
-            content=ft.Row(
-                tight=True,
-                spacing=5,
-                controls=[
-                    ft.Container(
-                        width=15,
-                        height=10,
-                        border_radius=2,
-                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                        content=ft.Image(src=flag_src, fit="cover"),
-                    ),
-                    ft.Text(
-                        label,
-                        size=11,
-                        weight=ft.FontWeight.BOLD if is_active else ft.FontWeight.W_500,
-                        color=active_fg if is_active else inactive_fg,
-                    ),
-                ],
+            content=ft.Text(
+                label,
+                size=11,
+                weight=ft.FontWeight.BOLD if is_active else ft.FontWeight.W_500,
+                color=active_fg if is_active else inactive_fg,
             ),
         )
 
@@ -199,14 +191,25 @@ class RedBookApp:
         self.page.bgcolor = tokens["bg_canvas"]
         self.header_slot.content = self._build_header(lang, tokens)
 
+        # Адаптивный max-width по окну: Дневник/ИИ 960, Паспорт/Каталог 1200, Карта на всю ширину
+        if self.active_species_id is not None:
+            self.centered_shell.content.max_width = 1200
+        elif self.current_nav_index == 1:
+            self.centered_shell.content.max_width = None
+        elif self.current_nav_index in (2, 4):
+            self.centered_shell.content.max_width = 960
+        else:
+            self.centered_shell.content.max_width = 1200
+
         content_view = self._get_active_view()
         self.current_view_instance = content_view
         self.view_switcher.content = content_view
 
-        # NavigationBar: плоский surface_card, без тени, пилюля primary_container (radius 16)
+        # NavigationBar: плоский surface_card, высота 72, пилюля primary_container (radius 16)
         bottom_nav = ft.NavigationBar(
             selected_index=self.current_nav_index,
             on_change=self._on_nav_change,
+            height=72,
             bgcolor=tokens["surface_card"],
             indicator_color=tokens["primary_container"],
             indicator_shape=ft.RoundedRectangleBorder(radius=Radius.NAV_INDICATOR),

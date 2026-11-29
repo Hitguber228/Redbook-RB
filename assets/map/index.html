@@ -19,13 +19,15 @@
       height: 100%;
       width: 100%;
       overflow: hidden;
-      background: #121A16;
+      background: #D9E0D6;
+      color: #16201C;
     }
 
     #map {
       height: 100%;
       width: 100%;
       z-index: 1;
+      background: #D9E0D6;
     }
 
     /* Расположение элементов Leaflet */
@@ -35,14 +37,13 @@
 
     .leaflet-control-layers {
       border-radius: 14px !important;
-      border: 1px solid rgba(255, 255, 255, 0.6) !important;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.15) !important;
-      background: rgba(255, 255, 255, 0.95) !important;
-      backdrop-filter: blur(10px) !important;
+      border: 1px solid #CBD3C6 !important;
+      box-shadow: 0 1px 3px rgba(22, 32, 28, 0.08), 0 10px 24px rgba(22, 32, 28, 0.12) !important;
+      background: #FAFBF5 !important;
       padding: 8px 14px !important;
       font-size: 12px !important;
       font-weight: 600 !important;
-      color: #1E293B !important;
+      color: #16201C !important;
     }
 
     /* Верхняя минималистичная панель управления */
@@ -55,19 +56,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(14px);
+      background: #FAFBF5;
       padding: 10px 18px;
-      border-radius: 18px;
-      box-shadow: 0 8px 30px rgba(0,0,0,0.15);
-      border: 1px solid rgba(255, 255, 255, 0.6);
+      border-radius: 20px;
+      box-shadow: 0 1px 3px rgba(22, 32, 28, 0.08), 0 10px 24px rgba(22, 32, 28, 0.12);
+      border: 1px solid #CBD3C6;
       pointer-events: auto;
     }
 
     .brand-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: #2D6A4F;
+      font-size: 16px;
+      font-weight: 700;
+      color: #1C4234;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -84,24 +84,22 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      background: #2D6A4F;
-      color: white;
+      background: #1C4234;
+      color: #EEF3EA;
       border: none;
       padding: 8px 14px;
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 700;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 2px 8px rgba(45, 106, 79, 0.3);
-      transition: all 0.2s;
+      transition: all 0.16s ease-out;
     }
 
     .toggle-sidebar-btn:hover {
-      background: #1B4332;
-      transform: translateY(-1px);
+      background: #163529;
     }
 
-    /* ЕДИНОЕ БОКОВОЕ ПОЛЕ ФИЛЬТРОВ СПРАВА В СТИЛЕ 21VEK (Не закрывает карту!) */
+    /* Боковая панель фильтров на surface_elevated */
     .filter-sidebar {
       position: absolute;
       top: 76px;
@@ -110,16 +108,15 @@
       width: 380px;
       max-width: calc(100vw - 28px);
       z-index: 1000;
-      background: rgba(255, 255, 255, 0.98);
-      backdrop-filter: blur(20px);
+      background: #FAFBF5;
       border-radius: 20px;
-      box-shadow: 0 16px 45px rgba(0,0,0,0.18);
-      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 1px 3px rgba(22, 32, 28, 0.08), 0 10px 24px rgba(22, 32, 28, 0.12);
+      border: 1px solid #CBD3C6;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       transform: translateX(0);
-      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .filter-sidebar.collapsed {
@@ -658,160 +655,153 @@
       font-weight: 600;
     }
 
-    /* Категория Все (Нейтральная) */
+    /* Категория Все: primary_container + рамка primary 1.5px */
     .cat-btn-all {
-      border: 1.5px solid #CBD5E1;
-      color: #334155;
+      border: 1px solid #CBD3C6;
+      background: #F4F6F0;
+      color: #16201C;
     }
     .cat-btn-all .cat-badge-pill {
-      background: #F1F5F9;
-      color: #475569;
-      border: 1px solid #CBD5E1;
+      background: #E4E9E0;
+      color: #55645C;
+      border: 1px solid #CBD3C6;
     }
     .cat-btn-all .cat-btn-count {
-      color: #64748B;
+      color: #55645C;
     }
     .cat-btn-all:hover {
-      background: #F8FAFC;
-      border-color: #94A3B8;
+      background: #E4E9E0;
+      border-color: #97A596;
     }
     .cat-btn-all.selected {
-      background: #1E293B;
-      border-color: #1E293B;
-      color: #FFFFFF;
-      box-shadow: 0 2px 8px rgba(30, 41, 59, 0.22);
+      background: #CFDFD3;
+      border: 1.5px solid #1C4234;
+      color: #1C4234;
     }
     .cat-btn-all.selected .cat-badge-pill {
-      background: rgba(255, 255, 255, 0.2);
-      color: #FFFFFF;
+      background: #1C4234;
+      color: #EEF3EA;
       border-color: transparent;
     }
     .cat-btn-all.selected .cat-btn-count {
-      color: rgba(255, 255, 255, 0.85);
+      color: #1C4234;
     }
 
-    /* Категория I (CR) — Красный */
+    /* Строки категорий нейтральные (surface_card + border_subtle, акцент только в бейдже) */
     .cat-btn-i {
-      border: 1.5px solid #FECACA;
-      background: #FEF2F2;
-      color: #991B1B;
+      border: 1px solid #CBD3C6;
+      background: #F4F6F0;
+      color: #16201C;
     }
     .cat-btn-i .cat-badge-pill {
-      background: #DC2626;
+      background: #A8243A;
       color: #FFFFFF;
     }
     .cat-btn-i .cat-btn-count {
-      color: #DC2626;
+      color: #55645C;
     }
     .cat-btn-i:hover {
-      border-color: #DC2626;
-      background: #FEE2E2;
+      border-color: #A8243A;
+      background: #F0DCDD;
     }
     .cat-btn-i.selected {
-      background: #DC2626;
-      border-color: #DC2626;
+      background: #A8243A;
+      border-color: #A8243A;
       color: #FFFFFF;
-      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.32);
     }
     .cat-btn-i.selected .cat-badge-pill {
       background: #FFFFFF;
-      color: #DC2626;
+      color: #A8243A;
     }
     .cat-btn-i.selected .cat-btn-count {
-      color: rgba(255, 255, 255, 0.95);
+      color: rgba(255, 255, 255, 0.92);
     }
 
-    /* Категория II (EN) — Оранжевый */
     .cat-btn-ii {
-      border: 1.5px solid #FED7AA;
-      background: #FFF7ED;
-      color: #9A3412;
+      border: 1px solid #CBD3C6;
+      background: #F4F6F0;
+      color: #16201C;
     }
     .cat-btn-ii .cat-badge-pill {
-      background: #EA580C;
+      background: #B04A12;
       color: #FFFFFF;
     }
     .cat-btn-ii .cat-btn-count {
-      color: #EA580C;
+      color: #55645C;
     }
     .cat-btn-ii:hover {
-      border-color: #EA580C;
-      background: #FFEDD5;
+      border-color: #B04A12;
+      background: #F2E0D2;
     }
     .cat-btn-ii.selected {
-      background: #EA580C;
-      border-color: #EA580C;
+      background: #B04A12;
+      border-color: #B04A12;
       color: #FFFFFF;
-      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.32);
     }
     .cat-btn-ii.selected .cat-badge-pill {
       background: #FFFFFF;
-      color: #EA580C;
+      color: #B04A12;
     }
     .cat-btn-ii.selected .cat-btn-count {
-      color: rgba(255, 255, 255, 0.95);
+      color: rgba(255, 255, 255, 0.92);
     }
 
-    /* Категория III (VU) — Янтарный */
     .cat-btn-iii {
-      border: 1.5px solid #FDE68A;
-      background: #FFFBEB;
-      color: #92400E;
+      border: 1px solid #CBD3C6;
+      background: #F4F6F0;
+      color: #16201C;
     }
     .cat-btn-iii .cat-badge-pill {
-      background: #D97706;
+      background: #8F5A0E;
       color: #FFFFFF;
     }
     .cat-btn-iii .cat-btn-count {
-      color: #D97706;
+      color: #55645C;
     }
     .cat-btn-iii:hover {
-      border-color: #D97706;
-      background: #FEF3C7;
+      border-color: #8F5A0E;
+      background: #F0E7D3;
     }
     .cat-btn-iii.selected {
-      background: #D97706;
-      border-color: #D97706;
+      background: #8F5A0E;
+      border-color: #8F5A0E;
       color: #FFFFFF;
-      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.32);
     }
     .cat-btn-iii.selected .cat-badge-pill {
       background: #FFFFFF;
-      color: #D97706;
+      color: #8F5A0E;
     }
     .cat-btn-iii.selected .cat-btn-count {
-      color: rgba(255, 255, 255, 0.95);
+      color: rgba(255, 255, 255, 0.92);
     }
 
-    /* Категория IV (NT) — Зеленый */
     .cat-btn-iv {
-      border: 1.5px solid #BBF7D0;
-      background: #F0FDF4;
-      color: #166534;
+      border: 1px solid #CBD3C6;
+      background: #F4F6F0;
+      color: #16201C;
     }
     .cat-btn-iv .cat-badge-pill {
-      background: #16A34A;
+      background: #3F6A2E;
       color: #FFFFFF;
     }
     .cat-btn-iv .cat-btn-count {
-      color: #16A34A;
+      color: #55645C;
     }
     .cat-btn-iv:hover {
-      border-color: #16A34A;
-      background: #DCFCE7;
+      border-color: #3F6A2E;
+      background: #E0EBD8;
     }
     .cat-btn-iv.selected {
-      background: #16A34A;
-      border-color: #16A34A;
+      background: #3F6A2E;
+      border-color: #3F6A2E;
       color: #FFFFFF;
-      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.32);
     }
     .cat-btn-iv.selected .cat-badge-pill {
       background: #FFFFFF;
-      color: #16A34A;
+      color: #3F6A2E;
     }
     .cat-btn-iv.selected .cat-btn-count {
-      color: rgba(255, 255, 255, 0.95);
+      color: rgba(255, 255, 255, 0.92);
     }
 
     /* Слайдер радиуса в стиле блока «Цена» со скриншота 21vek */
@@ -824,11 +814,11 @@
     .radius-value-badge {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 8px;
-      background: #FEE2E2;
-      color: #DC2626;
+      border-radius: 6px;
+      background: #CFDFD3;
+      color: #1C4234;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 700;
     }
 
     .redbook-slider {
@@ -837,7 +827,7 @@
       width: 100%;
       height: 6px;
       border-radius: 3px;
-      background: #E2E8F0;
+      background: #CBD3C6;
       outline: none;
       margin: 8px 0 4px 0;
     }
@@ -848,9 +838,9 @@
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: #DC2626;
-      border: 2.5px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.45);
+      background: #1C4234;
+      border: 2.5px solid #FAFBF5;
+      box-shadow: 0 2px 6px rgba(28, 66, 52, 0.35);
       cursor: pointer;
       transition: transform 0.15s;
     }
@@ -867,28 +857,27 @@
     }
 
     .radius-pill {
-      border: 1px solid #CBD5E1;
-      background: #FFFFFF;
+      border: 1px solid #CBD3C6;
+      background: #F4F6F0;
       padding: 6px 0;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 11px;
-      font-weight: 700;
-      color: #475569;
+      font-weight: 600;
+      color: #16201C;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.16s ease-out;
       text-align: center;
     }
 
     .radius-pill:hover {
-      border-color: #DC2626;
-      color: #DC2626;
+      border-color: #1C4234;
+      color: #1C4234;
     }
 
     .radius-pill.active {
-      background: #DC2626;
-      border-color: #DC2626;
-      color: white;
-      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.3);
+      background: #1C4234;
+      border-color: #1C4234;
+      color: #EEF3EA;
     }
 
     /* Пунктирные разделители между блоками точь-в-точь как в 21vek */

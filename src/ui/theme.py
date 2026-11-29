@@ -15,8 +15,8 @@ class Radius:
 
 
 class Fonts:
-    SERIF = "Georgia"
-    SANS = "Roboto"
+    SERIF = "Literata"
+    SANS = "Golos Text"
 
 
 LIGHT_TOKENS: Dict[str, Any] = {
@@ -24,6 +24,9 @@ LIGHT_TOKENS: Dict[str, Any] = {
     "surface_card": "#F4F6F0",
     "surface_elevated": "#FAFBF5",
     "border_subtle": "#CBD3C6",
+    "input_fill": "#FAFBF5",
+    "input_border": "#B9C4B4",
+    "input_border_hover": "#97A596",
     "text_primary": "#16201C",
     "text_secondary": "#55645C",
     "primary": "#1C4234",
@@ -34,10 +37,24 @@ LIGHT_TOKENS: Dict[str, Any] = {
     "accent_slate": "#35596B",
     "accent_voice": "#5E8599",
     "accent_earth": "#6F5A45",
+    "warn_bg": "#F4E9CF",
+    "warn_border": "#B7791F",
+    "warn_text": "#5A3C07",
+    "conf_high": "#3F6A2E",
+    "conf_mid": "#8F5A0E",
+    "conf_low": "#A8243A",
     "cat_i": "#A8243A",
-    "cat_ii": "#C2571A",
-    "cat_iii": "#B7791F",
-    "cat_iv": "#4F7A3A",
+    "cat_ii": "#B04A12",
+    "cat_iii": "#8F5A0E",
+    "cat_iv": "#3F6A2E",
+    "cat_i_tint": "#F0DCDD",
+    "cat_ii_tint": "#F2E0D2",
+    "cat_iii_tint": "#F0E7D3",
+    "cat_iv_tint": "#E0EBD8",
+    "cat_i_ontint": "#7E1B2C",
+    "cat_ii_ontint": "#8A3A0D",
+    "cat_iii_ontint": "#7A4F0E",
+    "cat_iv_ontint": "#2F5A1F",
     "appbar_bg": "#1C4234",
     "cert_bg": "#F5F2E8",
     "map_bg": "#DDE3D8",
@@ -49,6 +66,9 @@ DARK_TOKENS: Dict[str, Any] = {
     "surface_card": "#172019",
     "surface_elevated": "#1F2A23",
     "border_subtle": "#2B3830",
+    "input_fill": "#1F2A23",
+    "input_border": "#3A4A40",
+    "input_border_hover": "#52665A",
     "text_primary": "#E3E8E0",
     "text_secondary": "#9BAAA1",
     "primary": "#7CC4A4",
@@ -59,10 +79,24 @@ DARK_TOKENS: Dict[str, Any] = {
     "accent_slate": "#86AFC2",
     "accent_voice": "#A8C6D6",
     "accent_earth": "#BFA68A",
+    "warn_bg": "#2B2414",
+    "warn_border": "#E2AE55",
+    "warn_text": "#F0D9A6",
+    "conf_high": "#8DBF6E",
+    "conf_mid": "#E2AE55",
+    "conf_low": "#E4808F",
     "cat_i": "#E4808F",
     "cat_ii": "#E8925A",
     "cat_iii": "#E2AE55",
     "cat_iv": "#8DBF6E",
+    "cat_i_tint": "#2E1A1E",
+    "cat_ii_tint": "#2E2118",
+    "cat_iii_tint": "#2B2416",
+    "cat_iv_tint": "#1D2B1A",
+    "cat_i_ontint": "#F2A3AD",
+    "cat_ii_ontint": "#F2B089",
+    "cat_iii_ontint": "#EDC77E",
+    "cat_iv_ontint": "#B3DB98",
     "appbar_bg": "#172019",
     "cert_bg": "#172019",
     "map_bg": "#141C19",
@@ -155,6 +189,25 @@ def get_category_color(cat: str, is_dark: bool = False) -> str:
         "IV": tokens["cat_iv"],
     }
     return mapping.get(cat, tokens["primary"])
+
+
+def get_category_style(cat: str, is_dark: bool = False) -> Dict[str, str]:
+    tokens = get_tokens(is_dark)
+    key_map = {"I": "cat_i", "II": "cat_ii", "III": "cat_iii", "IV": "cat_iv"}
+    k = key_map.get(cat)
+    if not k:
+        return {
+            "solid": tokens["primary"],
+            "tint": tokens["primary_container"],
+            "on_tint": tokens["primary"],
+            "on_solid": tokens["on_primary"],
+        }
+    return {
+        "solid": tokens[k],
+        "tint": tokens[f"{k}_tint"],
+        "on_tint": tokens[f"{k}_ontint"],
+        "on_solid": "#0F1613" if is_dark else "#FFFFFF",
+    }
 
 
 def get_category_label(cat: str, lang: str = "ru") -> str:

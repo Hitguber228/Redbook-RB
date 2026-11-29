@@ -215,33 +215,50 @@ class AIScannerView(ft.Container):
     def _build_ui(self):
         lang = self.get_language()
         tokens = self._tokens()
+        is_dark = tokens["is_dark"]
         self.bgcolor = tokens["bg_canvas"]
 
-        # Вкладки: Сканер видов / Диалог с гидом
-        tabs_header = ft.Row(
-            spacing=10,
-            controls=[
-                ft.FilledButton(
-                    content=ft.Text("ИИ-определитель" if lang == "ru" else "ІІ-азначнік", weight=ft.FontWeight.W_600),
-                    icon=ft.Icons.CAMERA_ALT,
-                    style=ft.ButtonStyle(
-                        bgcolor=tokens["primary"] if self.active_tab == 0 else tokens["surface_card"],
-                        color=tokens["on_primary"] if self.active_tab == 0 else tokens["text_primary"],
-                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
-                    ),
-                    on_click=lambda e: self._switch_tab(0)
+        # Сегмент-контрол вкладок: подложка surface_card, радиус 10, padding 4, высота 44
+        def _seg_tab(idx: int, label: str, icon: str) -> ft.Control:
+            is_sel = (self.active_tab == idx)
+            return ft.Container(
+                expand=True,
+                height=36,
+                border_radius=8,
+                bgcolor=tokens["primary"] if is_sel else ft.Colors.TRANSPARENT,
+                animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+                alignment=ft.Alignment.CENTER,
+                ink=True,
+                on_click=lambda e, i=idx: self._switch_tab(i),
+                content=ft.Row(
+                    tight=True,
+                    spacing=6,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    controls=[
+                        ft.Icon(icon, size=16, color=tokens["on_primary"] if is_sel else tokens["text_secondary"]),
+                        ft.Text(
+                            label,
+                            size=13,
+                            weight=ft.FontWeight.W_600,
+                            color=tokens["on_primary"] if is_sel else tokens["text_primary"],
+                        ),
+                    ],
                 ),
-                ft.FilledButton(
-                    content=ft.Text("Гид-натуралист" if lang == "ru" else "Гід-натураліст", weight=ft.FontWeight.W_600),
-                    icon=ft.Icons.CHAT,
-                    style=ft.ButtonStyle(
-                        bgcolor=tokens["primary"] if self.active_tab == 1 else tokens["surface_card"],
-                        color=tokens["on_primary"] if self.active_tab == 1 else tokens["text_primary"],
-                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
-                    ),
-                    on_click=lambda e: self._switch_tab(1)
-                )
-            ]
+            )
+
+        tabs_header = ft.Container(
+            height=44,
+            padding=4,
+            border_radius=Radius.BUTTON,
+            bgcolor=tokens["surface_card"],
+            border=get_card_border(is_dark),
+            content=ft.Row(
+                spacing=4,
+                controls=[
+                    _seg_tab(0, "ИИ-определитель" if lang == "ru" else "ІІ-азначнік", ft.Icons.CAMERA_ALT),
+                    _seg_tab(1, "Гид-натуралист" if lang == "ru" else "Гід-натураліст", ft.Icons.CHAT),
+                ],
+            ),
         )
 
         if self.active_tab == 0:
@@ -264,12 +281,19 @@ class AIScannerView(ft.Container):
         self._safe_update()
 
     def _build_scanner_tab(self, lang: str) -> ft.Control:
+        tokens = self._tokens()
+        is_dark = tokens["is_dark"]
         self.input_field = ft.TextField(
-            hint_text="Введите ключевые признаки (напр. 'черная птица с красным клювом', 'след копыт')..." if lang == "ru" else "Апішыце від ці прыкметы (напр. 'чорная птушка з чырвонай дзюбай', 'след капыт')...",
+            hint_text="Например, «чёрная птица с красным клювом»" if lang == "ru" else "Напрыклад, «чорная птушка з чырвонай дзюбай»",
             prefix_icon=ft.Icons.SEARCH,
             filled=True,
-            border_radius=12,
-            expand=True
+            fill_color=tokens["input_fill"],
+            border_color=tokens["input_border"],
+            focused_border_color=tokens["primary"],
+            focused_border_width=1.5,
+            border_radius=Radius.INPUT,
+            expand=True,
+            on_submit=lambda e: self._run_text_analysis(self.input_field.value, False),
         )
 
         # Статусный баннер (уведомление об успешной вставке или ошибке)
@@ -526,10 +550,11 @@ class AIScannerView(ft.Container):
                                     ),
                                     on_click=self._open_camera_capture,
                                 ),
-                                ft.FilledTonalButton(
+                                ft.TextButton(
                                     content=ft.Text("Вставить из буфера (Ctrl+V)" if lang == "ru" else "Уставіць з буфера (Ctrl+V)"),
                                     icon=ft.Icons.CONTENT_PASTE,
                                     style=ft.ButtonStyle(
+                                        color=tokens["primary"],
                                         shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
                                     ),
                                     on_click=self._paste_from_clipboard,
@@ -740,14 +765,29 @@ class AIScannerView(ft.Container):
                                 ft.Column(
                                     spacing=6,
                                     controls=[
-                                        ft.Text(f"{res.get('name_ru', '')} ({res.get('name_lat', '')})", size=17, weight=ft.FontWeight.BOLD),
-                                        ft.ProgressBar(value=conf if conf <= 1.0 else conf/100, color=ft.Colors.GREEN_600),
+                                        ft.Text(f"{res.get('name_ru', '')} ({res.get('name_lat', '')})", font_family=Fonts.SERIF, size=18, weight=ft.FontWeight.W_600, color=tokens["text_primary"]),
+                                        ft.ProgressBar(
+                                            value=conf if conf <= 1.0 else conf / 100,
+                                            color=tokens["conf_high"] if conf_percent >= 80 else (tokens["conf_mid"] if conf_percent >= 50 else tokens["conf_low"]),
+                                            bgcolor=tokens["border_subtle"],
+                                            height=6,
+                                            border_radius=3,
+                                        ),
                                         ft.Row(
                                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                                             controls=[
-                                                ft.Text(f"Уверенность сходства: {conf_percent}%", size=12, color=AppColors.TEXT_MUTED_LIGHT),
-                                                ft.Text("ONNX CPU • 100% Офлайн", size=11, color=ft.Colors.GREEN_700, weight=ft.FontWeight.BOLD)
-                                            ]
+                                                ft.Text(
+                                                    f"Вероятность {conf_percent}%. Проверьте по паспорту вида" if lang == "ru" else f"Імавернасць {conf_percent}%. Праверце па пашпарце віду",
+                                                    size=12,
+                                                    color=tokens["text_secondary"],
+                                                ),
+                                                ft.Text(
+                                                    "Автономный ИИ" if lang == "ru" else "Аўтаномны ІІ",
+                                                    size=11,
+                                                    color=tokens["primary"],
+                                                    weight=ft.FontWeight.W_600,
+                                                ),
+                                            ],
                                         ),
                                         ft.Container(
                                             padding=10,
@@ -780,55 +820,98 @@ class AIScannerView(ft.Container):
                     )
                 )
 
-        # Карточка поиска по тексту / словесному описанию
-        text_search_card = ft.Card(
-            elevation=1,
-            content=ft.Container(
-                padding=14,
-                border_radius=12,
-                content=ft.Column(
-                    spacing=8,
-                    controls=[
-                        ft.Text("Поиск по словесному описанию или следам:" if lang == "ru" else "Пошук па апісанні ці слядах:", size=12, weight=ft.FontWeight.BOLD),
-                        ft.Row(
-                            spacing=10,
-                            controls=[
-                                self.input_field,
-                                ft.FilledButton(
-                                    content=ft.Text("Определить" if lang == "ru" else "Вызначыць"),
-                                    icon=ft.Icons.AUTO_AWESOME,
-                                    style=ft.ButtonStyle(bgcolor=AppColors.PRIMARY, color=ft.Colors.WHITE),
-                                    on_click=lambda e: self._run_text_analysis(self.input_field.value, False)
-                                )
-                            ]
-                        )
-                    ]
-                )
+        # Карточка поиска по тексту / словесному описанию (выровнена по ширине с зоной загрузки, с чипами-примерами)
+        example_queries = (
+            ["Чёрная птица с красным клювом", "След копыта", "Нора на склоне"]
+            if lang == "ru"
+            else ["Чорная птушка з чырвонай дзюбай", "След капыта", "Нара на схіле"]
+        )
+        example_chips = [
+            ft.Container(
+                padding=ft.Padding.symmetric(horizontal=10, vertical=5),
+                border_radius=Radius.CHIP,
+                bgcolor=tokens["bg_canvas"],
+                border=ft.Border.all(1, tokens["border_subtle"]),
+                ink=True,
+                on_click=lambda e, q=ex: self._run_text_analysis(q, "след" in q.lower() or "нора" in q.lower()),
+                content=ft.Text(ex, size=12, color=tokens["text_primary"]),
             )
+            for ex in example_queries
+        ]
+
+        text_search_card = ft.Container(
+            padding=18,
+            border_radius=Radius.CARD,
+            bgcolor=tokens["surface_card"],
+            border=get_card_border(is_dark),
+            content=ft.Column(
+                spacing=10,
+                controls=[
+                    ft.Text(
+                        "Опишите признаки или следы" if lang == "ru" else "Апішыце прыкметы ці сляды",
+                        size=12,
+                        weight=ft.FontWeight.W_500,
+                        color=tokens["text_secondary"],
+                    ),
+                    ft.Row(
+                        spacing=10,
+                        controls=[
+                            self.input_field,
+                            ft.FilledButton(
+                                content=ft.Text("Определить" if lang == "ru" else "Вызначыць", weight=ft.FontWeight.W_600),
+                                icon=ft.Icons.AUTO_AWESOME,
+                                style=ft.ButtonStyle(
+                                    bgcolor=tokens["primary"],
+                                    color=tokens["on_primary"],
+                                    shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
+                                    padding=ft.Padding.symmetric(horizontal=16, vertical=14),
+                                ),
+                                on_click=lambda e: self._run_text_analysis(self.input_field.value, False),
+                            ),
+                        ],
+                    ),
+                    ft.Row(wrap=True, spacing=8, controls=example_chips),
+                ],
+            ),
         )
 
         return ft.ListView(
             expand=True,
             spacing=16,
+            padding=ft.Padding.only(bottom=24),
             controls=[
                 ft.Row(
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    wrap=True,
+                    spacing=8,
                     controls=[
-                        ft.Text("Локальный ИИ-сканер редких видов Беларуси" if lang == "ru" else "Лакальны ІІ-сканер рэдкіх відаў Беларусі", size=16, weight=ft.FontWeight.BOLD),
+                        ft.Text(
+                            "ИИ-сканер редких видов Беларуси" if lang == "ru" else "ІІ-сканер рэдкіх відаў Беларусі",
+                            font_family=Fonts.SERIF,
+                            size=22,
+                            weight=ft.FontWeight.BOLD,
+                            color=tokens["text_primary"],
+                        ),
                         ft.Container(
-                            padding=ft.Padding.symmetric(horizontal=8, vertical=3),
-                            border_radius=12,
-                            bgcolor=ft.Colors.GREEN_100,
+                            padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+                            border_radius=Radius.CHIP,
+                            bgcolor=tokens["primary_container"],
+                            tooltip="ONNX Runtime CPU • 100% офлайн" if lang == "ru" else "ONNX Runtime CPU • 100% афлайн",
                             content=ft.Row(
                                 tight=True,
-                                spacing=4,
+                                spacing=5,
                                 controls=[
-                                    ft.Icon(ft.Icons.OFFLINE_BOLT, size=14, color=ft.Colors.GREEN_800),
-                                    ft.Text("Офлайн ONNX (4.9 МБ)", size=11, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_800)
-                                ]
-                            )
-                        )
-                    ]
+                                    ft.Icon(ft.Icons.CHECK_CIRCLE, size=14, color=tokens["primary"]),
+                                    ft.Text(
+                                        "Работает без интернета" if lang == "ru" else "Працуе без інтэрнэту",
+                                        size=12,
+                                        weight=ft.FontWeight.W_500,
+                                        color=tokens["primary"],
+                                    ),
+                                ],
+                            ),
+                        ),
+                    ],
                 ),
                 *([banner_control] if banner_control else []),
                 upload_card,
