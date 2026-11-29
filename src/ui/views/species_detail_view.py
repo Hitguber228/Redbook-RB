@@ -1,5 +1,5 @@
 import flet as ft
-from typing import Callable, Optional
+from typing import Callable, Optional, Dict, Any
 from ...database.db import db_manager
 from ...database.species_be_data import (
     SPECIES_BE_TRANSLATIONS,
@@ -8,7 +8,15 @@ from ...database.species_be_data import (
     TAXON_TRANSLATIONS,
 )
 from ...utils import open_target
-from ..theme import AppColors, get_category_color, get_category_label
+from ..theme import (
+    Fonts,
+    Radius,
+    get_tokens,
+    get_card_shadow,
+    get_card_border,
+    get_category_color,
+    get_category_label,
+)
 
 REGION_COLORS = {
     "Брестская": ft.Colors.GREEN_700,
@@ -20,27 +28,51 @@ REGION_COLORS = {
 }
 
 class SpeciesDetailView(ft.Container):
-    def __init__(self, species_id: str, on_back: Callable[[], None], get_language: Callable[[], str]):
+    def __init__(
+        self,
+        species_id: str,
+        on_back: Callable[[], None],
+        get_language: Callable[[], str],
+        is_dark_mode: Optional[Callable[[], bool]] = None,
+    ):
         super().__init__()
         self.expand = True
         self.species_id = species_id
         self.on_back = on_back
         self.get_language = get_language
+        self.is_dark_mode_fn = is_dark_mode
 
         self._build_ui()
 
+    def _is_dark(self) -> bool:
+        if self.is_dark_mode_fn:
+            return self.is_dark_mode_fn()
+        try:
+            if self.page:
+                return self.page.theme_mode == ft.ThemeMode.DARK
+        except RuntimeError:
+            pass
+        return False
+
+    def _tokens(self) -> Dict[str, Any]:
+        return get_tokens(self._is_dark())
+
     def _build_ui(self):
+        tokens = self._tokens()
+        is_dark = tokens["is_dark"]
+        self.bgcolor = tokens["bg_canvas"]
+
         sp = db_manager.get_species_by_id(self.species_id)
         if not sp:
             self.content = ft.Container(
                 alignment=ft.Alignment.CENTER,
                 padding=40,
-                content=ft.Text("Вид не найден в базе данных", size=18, weight=ft.FontWeight.BOLD)
+                content=ft.Text("Вид не найден в базе данных", size=18, weight=ft.FontWeight.BOLD, color=tokens["text_primary"])
             )
             return
 
         lang = self.get_language()
-        cat_color = get_category_color(sp["category"])
+        cat_color = get_category_color(sp["category"], is_dark)
         title = sp["name_be"] if lang == "be" else sp["name_ru"]
         subtitle_other_lang = sp["name_ru"] if lang == "be" else sp["name_be"]
         desc = sp["description_be"] if lang == "be" else sp["description_ru"]
@@ -64,43 +96,49 @@ class SpeciesDetailView(ft.Container):
         months_names_be = ["Сту", "Лют", "Сак", "Кра", "Май", "Чэр", "Ліп", "Жні", "Вер", "Кас", "Ліс", "Сне"]
         m_names = months_names_be if lang == "be" else months_names_ru
 
+        # Фенологическая полоса из 12 месяцев
         phenology_chips = []
         for i in range(1, 13):
             is_active = i in sp["phenology_months"]
             phenology_chips.append(
                 ft.Container(
-                    width=42,
+                    expand=True,
                     height=38,
-                    border_radius=8,
-                    bgcolor=AppColors.PRIMARY if is_active else ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                    border=ft.Border.all(1.5, AppColors.PRIMARY if is_active else ft.Colors.OUTLINE_VARIANT),
+                    border_radius=Radius.BADGE,
+                    bgcolor=tokens["primary"] if is_active else tokens["bg_canvas"],
+                    border=ft.Border.all(1, tokens["primary"] if is_active else tokens["border_subtle"]),
                     alignment=ft.Alignment.CENTER,
                     content=ft.Text(
                         m_names[i - 1],
                         size=11,
                         weight=ft.FontWeight.BOLD if is_active else ft.FontWeight.NORMAL,
-                        color=ft.Colors.WHITE if is_active else ft.Colors.GREY_600
-                    )
+                        color=tokens["on_primary"] if is_active else tokens["text_secondary"],
+                    ),
                 )
             )
 
-        # Аудио плеер (если есть аудиозапись голоса)
+        # Аудио плеер в тоне accent_slate
         audio_section = ft.Container()
         if sp.get("sound_url"):
             audio_section = ft.Container(
-                padding=12,
-                border_radius=12,
-                bgcolor=ft.Colors.GREEN_50,
-                border=ft.Border.all(1, ft.Colors.GREEN_300),
+                padding=14,
+                border_radius=Radius.INPUT,
+                bgcolor=ft.Colors.with_opacity(0.12, tokens["accent_slate"]),
+                border=ft.Border.all(1, ft.Colors.with_opacity(0.30, tokens["accent_slate"])),
                 content=ft.Row(
                     spacing=12,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
-                        ft.IconButton(
-                            icon=ft.Icons.PLAY_CIRCLE_FILLED,
-                            icon_color=AppColors.PRIMARY,
-                            icon_size=38,
-                            tooltip="Слушать запись голоса",
-                            on_click=lambda e: self._play_audio(sp.get("sound_url"))
+                        ft.Container(
+                            width=44,
+                            height=44,
+                            border_radius=Radius.CHIP,
+                            bgcolor=tokens["accent_slate"],
+                            alignment=ft.Alignment.CENTER,
+                            ink=True,
+                            tooltip="Слушать запись голоса" if lang == "ru" else "Слухаць запіс голасу",
+                            on_click=lambda e: self._play_audio(sp.get("sound_url")),
+                            content=ft.Icon(ft.Icons.PLAY_ARROW, color=ft.Colors.WHITE, size=24),
                         ),
                         ft.Column(
                             spacing=2,
@@ -110,17 +148,17 @@ class SpeciesDetailView(ft.Container):
                                     "Голос вида в дикой природе" if lang == "ru" else "Голас віду ў дзікай прыродзе",
                                     weight=ft.FontWeight.BOLD,
                                     size=13,
-                                    color=AppColors.PRIMARY
+                                    color=tokens["accent_slate"],
                                 ),
                                 ft.Text(
-                                    sp.get("sound_title") or "Аутентичная аудиозапись из лесов Беларуси",
-                                    size=11,
-                                    color=ft.Colors.GREY_700
-                                )
-                            ]
-                        )
-                    ]
-                )
+                                    sp.get("sound_title") or ("Аутентичная аудиозапись из лесов Беларуси" if lang == "ru" else "Аўтэнтычны аўдыязапіс з лясоў Беларусі"),
+                                    size=12,
+                                    color=tokens["text_secondary"],
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
             )
 
         # Блок сравнения с видом-двойником (с ярким акцентом для распознавания в природе)
@@ -162,13 +200,13 @@ class SpeciesDetailView(ft.Container):
         # Чипсы областей с цветовыми маркерами
         region_chips = []
         for reg in sp["distribution_rb"]:
-            reg_color = REGION_COLORS.get(reg, AppColors.PRIMARY)
+            reg_color = REGION_COLORS.get(reg, tokens["primary"])
             reg_display = REGION_TRANSLATIONS_BE.get(reg, reg) if lang == "be" else reg
             region_chips.append(
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=10, vertical=5),
-                    border_radius=16,
-                    bgcolor=ft.Colors.WHITE,
+                    border_radius=Radius.CHIP,
+                    bgcolor=tokens["surface_elevated"],
                     border=ft.Border.all(1, reg_color),
                     content=ft.Row(
                         tight=True,
@@ -188,126 +226,194 @@ class SpeciesDetailView(ft.Container):
             park_chips.append(
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=10, vertical=5),
-                    border_radius=16,
-                    bgcolor=AppColors.PRIMARY_CONTAINER,
-                    border=ft.Border.all(1, AppColors.PRIMARY),
+                    border_radius=Radius.CHIP,
+                    bgcolor=tokens["primary_container"],
+                    border=ft.Border.all(1, tokens["primary"]),
                     content=ft.Row(
                         tight=True,
                         spacing=4,
                         controls=[
-                            ft.Icon(ft.Icons.PARK, size=13, color=AppColors.PRIMARY),
-                            ft.Text(park_display, size=11, weight=ft.FontWeight.W_600, color=AppColors.PRIMARY)
+                            ft.Icon(ft.Icons.PARK, size=13, color=tokens["primary"]),
+                            ft.Text(park_display, size=11, weight=ft.FontWeight.W_600, color=tokens["primary"])
                         ]
                     )
                 )
             )
 
-        # Верхняя панель навигации (Назад и Категория)
+        # Верхняя панель навигации
         header_nav = ft.Row(
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             controls=[
-                ft.FilledButton(
+                ft.OutlinedButton(
                     icon=ft.Icons.ARROW_BACK,
                     content=ft.Text("Назад в каталог" if lang == "ru" else "Назад у каталог"),
-                    on_click=lambda e: self.on_back()
+                    style=ft.ButtonStyle(
+                        color=tokens["primary"],
+                        side=ft.BorderSide(1, tokens["border_subtle"]),
+                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
+                    ),
+                    on_click=lambda e: self.on_back(),
                 ),
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=14, vertical=6),
-                    border_radius=20,
+                    border_radius=Radius.CHIP,
                     bgcolor=cat_color,
                     content=ft.Row(
                         tight=True,
                         spacing=6,
                         controls=[
-                            ft.Icon(ft.Icons.SHIELD, size=16, color=ft.Colors.WHITE),
+                            ft.Icon(ft.Icons.SHIELD, size=15, color=ft.Colors.WHITE),
                             ft.Text(
                                 get_category_label(sp["category"], lang),
                                 color=ft.Colors.WHITE,
                                 weight=ft.FontWeight.BOLD,
-                                size=12
-                            )
-                        ]
-                    )
-                )
-            ]
+                                size=12,
+                            ),
+                        ],
+                    ),
+                ),
+            ],
         )
 
-        # Геройский блок: Фото + Идентичность (2 колонки на ПК, 1 на телефоне)
+        # Широкая плашка охранного статуса
+        status_banner = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=18, vertical=12),
+            border_radius=Radius.INPUT,
+            bgcolor=ft.Colors.with_opacity(0.14, cat_color),
+            border=ft.Border.all(1, cat_color),
+            content=ft.Row(
+                spacing=12,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.VERIFIED_USER, color=cat_color, size=22),
+                    ft.Column(
+                        spacing=2,
+                        expand=True,
+                        controls=[
+                            ft.Text(
+                                get_category_label(sp["category"], lang),
+                                size=14,
+                                weight=ft.FontWeight.BOLD,
+                                color=cat_color,
+                            ),
+                            ft.Text(
+                                f"{'Царство' if lang == 'ru' else 'Царства'}: {kingdom_name} • {'Группа' if lang == 'ru' else 'Група'}: {taxon_name}",
+                                size=12,
+                                color=tokens["text_secondary"],
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+        )
+
+        # Геройский блок: Фото со scrim + белым заголовком и описанием
         hero_section = ft.ResponsiveRow(
-            spacing=16,
+            spacing=18,
             controls=[
-                # Колонка фото
                 ft.Container(
                     col={"sm": 12, "md": 6},
-                    border_radius=16,
+                    border_radius=Radius.PHOTO_PAGE,
                     clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                    shadow=ft.BoxShadow(spread_radius=1, blur_radius=8, color=ft.Colors.BLACK_12),
-                    content=ft.Image(
-                        src=sp["image_url"],
-                        height=300,
-                        width=float("inf"),
-                        fit="cover",
-                        error_content=ft.Container(
-                            height=300,
-                            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-                            alignment=ft.Alignment.CENTER,
-                            content=ft.Column(
-                                alignment=ft.MainAxisAlignment.CENTER,
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                spacing=8,
-                                controls=[
-                                    ft.Icon(ft.Icons.ECO, size=48, color=AppColors.PRIMARY),
-                                    ft.Text(sp["name_ru"], size=14, color=ft.Colors.ON_SURFACE_VARIANT, weight=ft.FontWeight.BOLD),
-                                    ft.Text(sp["name_lat"], size=12, italic=True, color=ft.Colors.ON_SURFACE_VARIANT)
-                                ]
-                            )
-                        )
-                    )
+                    shadow=get_card_shadow(is_dark),
+                    content=ft.Stack(
+                        controls=[
+                            ft.Image(
+                                src=sp["image_url"],
+                                height=320,
+                                width=float("inf"),
+                                fit="cover",
+                                error_content=ft.Container(
+                                    height=320,
+                                    bgcolor=tokens["surface_card"],
+                                    alignment=ft.Alignment.CENTER,
+                                    content=ft.Column(
+                                        alignment=ft.MainAxisAlignment.CENTER,
+                                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                        spacing=8,
+                                        controls=[
+                                            ft.Icon(ft.Icons.ECO, size=48, color=cat_color),
+                                            ft.Text(title, size=14, color=tokens["text_secondary"], weight=ft.FontWeight.BOLD),
+                                        ],
+                                    ),
+                                ),
+                            ),
+                            ft.Container(
+                                bottom=0,
+                                left=0,
+                                right=0,
+                                height=110,
+                                gradient=ft.LinearGradient(
+                                    begin=ft.Alignment.TOP_CENTER,
+                                    end=ft.Alignment.BOTTOM_CENTER,
+                                    colors=[ft.Colors.TRANSPARENT, ft.Colors.with_opacity(0.65, "#000000")],
+                                ),
+                            ),
+                            ft.Container(
+                                bottom=14,
+                                left=16,
+                                right=16,
+                                content=ft.Column(
+                                    spacing=2,
+                                    controls=[
+                                        ft.Text(
+                                            title,
+                                            font_family=Fonts.SERIF,
+                                            size=22,
+                                            weight=ft.FontWeight.BOLD,
+                                            color=ft.Colors.WHITE,
+                                        ),
+                                        ft.Text(
+                                            sp["name_lat"],
+                                            font_family=Fonts.SERIF,
+                                            size=14,
+                                            italic=True,
+                                            color=ft.Colors.with_opacity(0.88, ft.Colors.WHITE),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ]
+                    ),
                 ),
-                # Колонка названий и статуса
                 ft.Container(
                     col={"sm": 12, "md": 6},
-                    padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                    padding=20,
+                    border_radius=Radius.CARD,
+                    bgcolor=tokens["surface_card"],
+                    border=get_card_border(is_dark),
+                    shadow=get_card_shadow(is_dark),
                     content=ft.Column(
-                        spacing=8,
+                        spacing=10,
                         horizontal_alignment=ft.CrossAxisAlignment.START,
                         controls=[
-                            ft.Text(title, size=26, weight=ft.FontWeight.BOLD),
+                            ft.Text(
+                                title,
+                                font_family=Fonts.SERIF,
+                                size=24,
+                                weight=ft.FontWeight.BOLD,
+                                color=tokens["text_primary"],
+                            ),
                             ft.Text(
                                 f"{sp['name_lat']} • {subtitle_other_lang}",
-                                size=15,
+                                font_family=Fonts.SERIF,
+                                size=14,
                                 italic=True,
-                                color=AppColors.TEXT_MUTED_LIGHT
+                                color=tokens["text_secondary"],
                             ),
-                            ft.Row(
-                                spacing=8,
-                                controls=[
-                                    ft.Container(
-                                        padding=ft.Padding.symmetric(horizontal=8, vertical=3),
-                                        border_radius=8,
-                                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                                        content=ft.Text(f"{'Царства' if lang == 'be' else 'Царство'}: {kingdom_name}", size=11, weight=ft.FontWeight.W_500)
-                                    ),
-                                    ft.Container(
-                                        padding=ft.Padding.symmetric(horizontal=8, vertical=3),
-                                        border_radius=8,
-                                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                                        content=ft.Text(f"{'Група' if lang == 'be' else 'Группа'}: {taxon_name}", size=11, weight=ft.FontWeight.W_500)
-                                    )
-                                ]
-                            ),
-                            ft.Text(desc, size=13, color=ft.Colors.ON_SURFACE),
-                            audio_section
-                        ]
-                    )
-                )
-            ]
+                            ft.Divider(height=1, color=tokens["border_subtle"]),
+                            ft.Text(desc, size=14, color=tokens["text_primary"]),
+                            audio_section,
+                        ],
+                    ),
+                ),
+            ],
         )
 
         # Двухколоночный блок деталей на десктопе
         details_grid = ft.ResponsiveRow(
-            spacing=16,
-            run_spacing=16,
+            spacing=18,
+            run_spacing=18,
             controls=[
                 # Левая колонка: Морфология и Двойники
                 ft.Container(
@@ -315,34 +421,37 @@ class SpeciesDetailView(ft.Container):
                     content=ft.Column(
                         spacing=16,
                         controls=[
-                            ft.Card(
-                                elevation=1,
-                                content=ft.Container(
-                                    padding=16,
-                                    content=ft.Column(
-                                        spacing=8,
-                                        horizontal_alignment=ft.CrossAxisAlignment.START,
-                                        controls=[
-                                            ft.Row(
-                                                spacing=8,
-                                                controls=[
-                                                    ft.Icon(ft.Icons.SCIENCE, color=AppColors.PRIMARY, size=20),
-                                                    ft.Text(
-                                                        "Морфологические признаки" if lang == "ru" else "Марфалагічныя прыкметы",
-                                                        weight=ft.FontWeight.BOLD,
-                                                        size=15
-                                                    )
-                                                ]
-                                            ),
-                                            ft.Divider(height=1),
-                                            ft.Text(morphology_text, size=13, color=ft.Colors.ON_SURFACE)
-                                        ]
-                                    )
-                                )
+                            ft.Container(
+                                padding=20,
+                                border_radius=Radius.CARD,
+                                bgcolor=tokens["surface_card"],
+                                border=get_card_border(is_dark),
+                                shadow=get_card_shadow(is_dark),
+                                content=ft.Column(
+                                    spacing=10,
+                                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                                    controls=[
+                                        ft.Row(
+                                            spacing=8,
+                                            controls=[
+                                                ft.Icon(ft.Icons.SCIENCE, color=tokens["primary"], size=20),
+                                                ft.Text(
+                                                    "Морфологические признаки" if lang == "ru" else "Марфалагічныя прыкметы",
+                                                    font_family=Fonts.SERIF,
+                                                    weight=ft.FontWeight.BOLD,
+                                                    size=16,
+                                                    color=tokens["text_primary"],
+                                                ),
+                                            ],
+                                        ),
+                                        ft.Divider(height=1, color=tokens["border_subtle"]),
+                                        ft.Text(morphology_text, size=14, color=tokens["text_primary"]),
+                                    ],
+                                ),
                             ),
-                            doubles_section
-                        ]
-                    )
+                            doubles_section,
+                        ],
+                    ),
                 ),
                 # Правая колонка: Ареал, Фенология, Охрана
                 ft.Container(
@@ -350,144 +459,141 @@ class SpeciesDetailView(ft.Container):
                     content=ft.Column(
                         spacing=16,
                         controls=[
-                            # Ареал и биотопы
-                            ft.Card(
-                                elevation=1,
-                                content=ft.Container(
-                                    padding=16,
-                                    content=ft.Column(
-                                        spacing=10,
-                                        horizontal_alignment=ft.CrossAxisAlignment.START,
-                                        controls=[
-                                            ft.Row(
-                                                spacing=8,
-                                                controls=[
-                                                    ft.Icon(ft.Icons.FOREST, color=AppColors.PRIMARY, size=20),
-                                                    ft.Text(
-                                                        "Места обитания и ареал" if lang == "ru" else "Месцы пражывання і арэал",
-                                                        weight=ft.FontWeight.BOLD,
-                                                        size=15
-                                                    )
-                                                ]
-                                            ),
-                                            ft.Text(habitat_text, size=13),
-                                            ft.Text("Области обитания:" if lang == "ru" else "Вобласці пражывання:", weight=ft.FontWeight.BOLD, size=12),
-                                            ft.Row(wrap=True, spacing=6, controls=region_chips),
-                                            ft.Text("Заказники и нацпарки:" if lang == "ru" else "Заказнікі і нацпаркі:", weight=ft.FontWeight.BOLD, size=12),
-                                            ft.Row(wrap=True, spacing=6, controls=park_chips)
-                                        ]
-                                    )
-                                )
+                            ft.Container(
+                                padding=20,
+                                border_radius=Radius.CARD,
+                                bgcolor=tokens["surface_card"],
+                                border=get_card_border(is_dark),
+                                shadow=get_card_shadow(is_dark),
+                                content=ft.Column(
+                                    spacing=10,
+                                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                                    controls=[
+                                        ft.Row(
+                                            spacing=8,
+                                            controls=[
+                                                ft.Icon(ft.Icons.FOREST, color=tokens["accent_earth"], size=20),
+                                                ft.Text(
+                                                    "Места обитания и ареал" if lang == "ru" else "Месцы пражывання і арэал",
+                                                    font_family=Fonts.SERIF,
+                                                    weight=ft.FontWeight.BOLD,
+                                                    size=16,
+                                                    color=tokens["text_primary"],
+                                                ),
+                                            ],
+                                        ),
+                                        ft.Text(habitat_text, size=14, color=tokens["text_primary"]),
+                                        ft.Text("Области обитания:" if lang == "ru" else "Вобласці пражывання:", weight=ft.FontWeight.BOLD, size=12, color=tokens["text_secondary"]),
+                                        ft.Row(wrap=True, spacing=6, controls=region_chips),
+                                        ft.Text("Заказники и нацпарки:" if lang == "ru" else "Заказнікі і нацпаркі:", weight=ft.FontWeight.BOLD, size=12, color=tokens["text_secondary"]),
+                                        ft.Row(wrap=True, spacing=6, controls=park_chips),
+                                    ],
+                                ),
                             ),
-                            # Фенологический календарь
-                            ft.Card(
-                                elevation=1,
-                                content=ft.Container(
-                                    padding=16,
-                                    content=ft.Column(
-                                        spacing=8,
-                                        horizontal_alignment=ft.CrossAxisAlignment.START,
-                                        controls=[
-                                            ft.Row(
-                                                spacing=8,
-                                                controls=[
-                                                    ft.Icon(ft.Icons.CALENDAR_MONTH, color=AppColors.PRIMARY, size=20),
-                                                    ft.Text(
-                                                        "Фенологический календарь" if lang == "ru" else "Феналагічны каляндар",
-                                                        weight=ft.FontWeight.BOLD,
-                                                        size=15
-                                                    )
-                                                ]
-                                            ),
-                                            ft.Text(
-                                                "Месяцы активности в Беларуси (зеленый = активен):" if lang == "ru" else "Месяцы актыўнасці ў Беларусі (зялёны = актыўны):",
-                                                size=11,
-                                                color=AppColors.TEXT_MUTED_LIGHT
-                                            ),
-                                            ft.Row(
-                                                scroll=ft.ScrollMode.ADAPTIVE,
-                                                spacing=4,
-                                                controls=phenology_chips
-                                            )
-                                        ]
-                                    )
-                                )
+                            ft.Container(
+                                padding=20,
+                                border_radius=Radius.CARD,
+                                bgcolor=tokens["surface_card"],
+                                border=get_card_border(is_dark),
+                                shadow=get_card_shadow(is_dark),
+                                content=ft.Column(
+                                    spacing=10,
+                                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                                    controls=[
+                                        ft.Row(
+                                            spacing=8,
+                                            controls=[
+                                                ft.Icon(ft.Icons.CALENDAR_MONTH, color=tokens["primary"], size=20),
+                                                ft.Text(
+                                                    "Фенологический календарь" if lang == "ru" else "Феналагічны каляндар",
+                                                    font_family=Fonts.SERIF,
+                                                    weight=ft.FontWeight.BOLD,
+                                                    size=16,
+                                                    color=tokens["text_primary"],
+                                                ),
+                                            ],
+                                        ),
+                                        ft.Text(
+                                            "Месяцы активности в Беларуси (выделены активные):" if lang == "ru" else "Месяцы актыўнасці ў Беларусі (вылучаны актыўныя):",
+                                            size=12,
+                                            color=tokens["text_secondary"],
+                                        ),
+                                        ft.Row(spacing=4, controls=phenology_chips),
+                                    ],
+                                ),
                             ),
-                            # Охрана и ответственность по закону
-                            ft.Card(
-                                elevation=2,
-                                bgcolor=ft.Colors.RED_50,
-                                content=ft.Container(
-                                    padding=16,
-                                    border_radius=12,
-                                    border=ft.Border.all(1.5, ft.Colors.RED_300),
-                                    content=ft.Column(
-                                        spacing=8,
-                                        horizontal_alignment=ft.CrossAxisAlignment.START,
-                                        controls=[
-                                            ft.Row(
+                            ft.Container(
+                                padding=20,
+                                border_radius=Radius.CARD,
+                                bgcolor=ft.Colors.with_opacity(0.10, tokens["accent_crimson"]),
+                                border=ft.Border.all(1, ft.Colors.with_opacity(0.35, tokens["accent_crimson"])),
+                                content=ft.Column(
+                                    spacing=8,
+                                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                                    controls=[
+                                        ft.Row(
+                                            spacing=8,
+                                            controls=[
+                                                ft.Icon(ft.Icons.GAVEL, color=tokens["accent_crimson"], size=20),
+                                                ft.Text(
+                                                    "Охрана и закон (ст. 16.8 КоАП РБ)" if lang == "ru" else "Ахова і закон (арт. 16.8 КаАП РБ)",
+                                                    font_family=Fonts.SERIF,
+                                                    weight=ft.FontWeight.BOLD,
+                                                    color=tokens["accent_crimson"],
+                                                    size=15,
+                                                ),
+                                            ],
+                                        ),
+                                        ft.Text(
+                                            f"• Причины редкости: {limiting_text}" if lang == "ru" else f"• Прычыны рэдкасці: {limiting_text}",
+                                            size=13,
+                                            color=tokens["text_primary"],
+                                        ),
+                                        ft.Text(
+                                            f"• Охранные меры: {protection_text}" if lang == "ru" else f"• Ахоўныя захады: {protection_text}",
+                                            size=13,
+                                            color=tokens["text_primary"],
+                                        ),
+                                        ft.Container(
+                                            padding=10,
+                                            border_radius=Radius.BADGE,
+                                            bgcolor=ft.Colors.with_opacity(0.14, tokens["accent_crimson"]),
+                                            content=ft.Row(
+                                                tight=True,
                                                 spacing=8,
+                                                vertical_alignment=ft.CrossAxisAlignment.START,
                                                 controls=[
-                                                    ft.Icon(ft.Icons.GAVEL, color=ft.Colors.RED_800, size=20),
+                                                    ft.Icon(ft.Icons.GAVEL, size=15, color=tokens["accent_crimson"]),
                                                     ft.Text(
-                                                        "Охрана и закон (ст. 16.8 КоАП РБ)" if lang == "ru" else "Ахова і закон (арт. 16.8 КаАП РБ)",
-                                                        weight=ft.FontWeight.BOLD,
-                                                        color=ft.Colors.RED_900,
-                                                        size=14
-                                                    )
-                                                ]
+                                                        "Незаконное изъятие или уничтожение влечет административную ответственность по ст. 16.8 КоАП Республики Беларусь с возмещением вреда в тройном размере." if lang == "ru" else "Незаконнае знішчэнне ці канфіскацыя цягне адказнасць паводле арт. 16.8 КаАП Рэспублікі Беларусь з пакрыццём шкоды ў трохразовым памеры.",
+                                                        size=12,
+                                                        weight=ft.FontWeight.W_600,
+                                                        color=tokens["accent_crimson"],
+                                                        expand=True,
+                                                    ),
+                                                ],
                                             ),
-                                            ft.Text(
-                                                f"• Причины редкости: {limiting_text}" if lang == "ru" else f"• Прычыны рэдкасці: {limiting_text}",
-                                                size=12,
-                                                color=ft.Colors.RED_900
-                                            ),
-                                            ft.Text(
-                                                f"• Охранные меры: {protection_text}" if lang == "ru" else f"• Ахоўныя захады: {protection_text}",
-                                                size=12,
-                                                color=ft.Colors.RED_900
-                                            ),
-                                            ft.Container(
-                                                padding=8,
-                                                border_radius=8,
-                                                bgcolor=ft.Colors.RED_100,
-                                                content=ft.Row(
-                                                    tight=True,
-                                                    spacing=6,
-                                                    vertical_alignment=ft.CrossAxisAlignment.START,
-                                                    controls=[
-                                                        ft.Icon(ft.Icons.GAVEL, size=15, color=ft.Colors.RED_900),
-                                                        ft.Text(
-                                                            "Незаконное изъятие или уничтожение влечет административную ответственность по ст. 16.8 КоАП Республики Беларусь с возмещением вреда в тройном размере." if lang == "ru" else "Незаконнае знішчэнне ці канфіскацыя цягне адказнасць паводле арт. 16.8 КаАП Рэспублікі Беларусь з пакрыццём шкоды ў трохразовым памеры.",
-                                                            size=11,
-                                                            weight=ft.FontWeight.BOLD,
-                                                            color=ft.Colors.RED_900,
-                                                            expand=True
-                                                        )
-                                                    ]
-                                                )
-                                            )
-                                        ]
-                                    )
-                                )
-                            )
-                        ]
-                    )
-                )
-            ]
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
+            ],
         )
 
         self.content = ft.ListView(
             expand=True,
-            padding=ft.Padding.symmetric(horizontal=16, vertical=16),
+            padding=ft.Padding.symmetric(horizontal=20, vertical=20),
             spacing=18,
             controls=[
                 header_nav,
+                status_banner,
                 hero_section,
-                ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT),
                 details_grid,
-                ft.Container(height=24) # Bottom padding
-            ]
+                ft.Container(height=24),
+            ],
         )
 
     def _play_audio(self, url: Optional[str]):

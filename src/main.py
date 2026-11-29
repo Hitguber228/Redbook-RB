@@ -1,6 +1,6 @@
 import flet as ft
 from typing import Optional
-from .ui.theme import AppColors
+from .ui.theme import AppColors, Fonts, Radius, get_tokens
 from .ui.views.catalog_view import CatalogView
 from .ui.views.species_detail_view import SpeciesDetailView
 from .ui.views.map_view import MapView
@@ -8,10 +8,11 @@ from .ui.views.quiz_view import QuizView
 from .ui.views.ai_scanner_view import AIScannerView
 from .ui.views.diary_view import DiaryView
 
+
 class RedBookApp:
     def __init__(self, page: ft.Page):
         self.page = page
-        self.language = "ru" # "ru" | "be"
+        self.language = "ru"  # "ru" | "be"
         self.current_nav_index = 0
         self.active_species_id: Optional[str] = None
 
@@ -24,6 +25,38 @@ class RedBookApp:
                 pass
 
         self._configure_page()
+
+        # Единый контейнер с плавным переходом между экранами
+        self.view_switcher = ft.AnimatedSwitcher(
+            content=ft.Container(),
+            expand=True,
+            transition=ft.AnimatedSwitcherTransition.FADE,
+            duration=260,
+            reverse_duration=200,
+            switch_in_curve=ft.AnimationCurve.EASE_OUT,
+            switch_out_curve=ft.AnimationCurve.EASE_IN,
+        )
+        self.header_slot = ft.Container()
+        self.centered_shell = ft.Container(
+            expand=True,
+            alignment=ft.Alignment.TOP_CENTER,
+            content=ft.Container(
+                expand=True,
+                max_width=1200,
+                content=self.view_switcher,
+            ),
+        )
+        self.page.add(
+            ft.Column(
+                expand=True,
+                spacing=0,
+                controls=[
+                    self.header_slot,
+                    self.centered_shell,
+                ],
+            )
+        )
+
         self._build_layout()
 
     def _configure_page(self):
@@ -32,15 +65,14 @@ class RedBookApp:
         self.page.padding = 0
         self.page.spacing = 0
         self.page.on_keyboard_event = self._on_keyboard_event
-        
-        # Настройка цветовой темы
+
         self.page.theme = ft.Theme(
             color_scheme_seed=AppColors.PRIMARY,
-            font_family="Roboto"
+            font_family=Fonts.SANS,
         )
         self.page.dark_theme = ft.Theme(
             color_scheme_seed=AppColors.PRIMARY,
-            font_family="Roboto"
+            font_family=Fonts.SANS,
         )
 
     def _on_keyboard_event(self, e: ft.KeyboardEvent):
@@ -49,7 +81,6 @@ class RedBookApp:
             if hasattr(self, "current_view_instance") and hasattr(self.current_view_instance, "_paste_from_clipboard"):
                 self.current_view_instance._paste_from_clipboard()
             elif self.current_nav_index != 2:
-                # Если нажали Ctrl+V на другой вкладке, переключаемся на ИИ-сканер и вставляем снимок
                 self.current_nav_index = 2
                 self.active_species_id = None
                 self._build_layout()
@@ -59,150 +90,169 @@ class RedBookApp:
     def get_language(self) -> str:
         return self.language
 
-    def _build_layout(self):
-        self.page.controls.clear()
-        lang = self.language
+    def is_dark_mode(self) -> bool:
+        return self.page.theme_mode == ft.ThemeMode.DARK
 
-        # Заголовок верхней панели
+    def _build_header(self, lang: str, tokens: dict) -> ft.Control:
         app_title = "Красная книга Беларуси" if lang == "ru" else "Чырвоная кніга Беларусі"
+        is_dark = tokens["is_dark"]
 
-        # Верхний AppBar
-        app_bar = ft.AppBar(
-            leading=ft.Icon(ft.Icons.ECO, color=ft.Colors.WHITE, size=28),
-            leading_width=44,
-            title=ft.Text(app_title, weight=ft.FontWeight.BOLD, size=19, color=ft.Colors.WHITE),
-            center_title=False,
-            bgcolor=AppColors.PRIMARY,
-            actions=[
-                # Сегментированный переключатель языка РУС | БЕЛ с визуальным выделением активного
-                ft.Container(
-                    margin=ft.Padding.only(right=6),
-                    border_radius=20,
-                    bgcolor=ft.Colors.WHITE_24,
-                    padding=ft.Padding.all(3),
-                    content=ft.Row(
-                        tight=True,
-                        spacing=2,
-                        controls=[
-                            ft.Container(
-                                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                                border_radius=16,
-                                bgcolor=ft.Colors.WHITE if lang == "ru" else ft.Colors.TRANSPARENT,
-                                ink=True,
-                                tooltip="Русский язык интерфейса",
-                                on_click=lambda e: self._set_language("ru"),
-                                content=ft.Row(
-                                    tight=True,
-                                    spacing=5,
-                                    controls=[
-                                        ft.Container(
-                                            width=16,
-                                            height=11,
-                                            border_radius=2,
-                                            clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                                            content=ft.Image(src="/flags/flag_ru.png", fit="cover")
-                                        ),
-                                        ft.Text(
-                                            "РУС",
-                                            size=11,
-                                            weight=ft.FontWeight.BOLD if lang == "ru" else ft.FontWeight.NORMAL,
-                                            color=AppColors.PRIMARY if lang == "ru" else ft.Colors.WHITE
-                                        )
-                                    ]
-                                )
-                            ),
-                            ft.Container(
-                                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                                border_radius=16,
-                                bgcolor=ft.Colors.WHITE if lang == "be" else ft.Colors.TRANSPARENT,
-                                ink=True,
-                                tooltip="Беларуская мова інтэрфейсу",
-                                on_click=lambda e: self._set_language("be"),
-                                content=ft.Row(
-                                    tight=True,
-                                    spacing=5,
-                                    controls=[
-                                        ft.Container(
-                                            width=16,
-                                            height=11,
-                                            border_radius=2,
-                                            clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                                            content=ft.Image(src="/flags/flag_by.png", fit="cover")
-                                        ),
-                                        ft.Text(
-                                            "БЕЛ",
-                                            size=11,
-                                            weight=ft.FontWeight.BOLD if lang == "be" else ft.FontWeight.NORMAL,
-                                            color=AppColors.PRIMARY if lang == "be" else ft.Colors.WHITE
-                                        )
-                                    ]
-                                )
-                            ),
-                        ]
-                    )
-                ),
-                # Переключатель темы (Светлая / Темная)
-                ft.IconButton(
-                    icon=ft.Icons.DARK_MODE if self.page.theme_mode == ft.ThemeMode.LIGHT else ft.Icons.LIGHT_MODE,
-                    icon_color=ft.Colors.WHITE,
-                    tooltip="Переключить ночной режим для полевых выходов" if lang == "ru" else "Пераключыць начны рэжым для палявых выхадаў",
-                    on_click=self._toggle_theme
-                )
-            ]
+        # Единый полупрозрачный сегмент управления (язык + тема)
+        lang_pill = ft.Container(
+            border_radius=Radius.CHIP,
+            bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.WHITE),
+            padding=ft.Padding.all(3),
+            content=ft.Row(
+                tight=True,
+                spacing=2,
+                controls=[
+                    self._build_lang_btn("ru", "РУС", "/flags/flag_ru.png", lang == "ru", tokens),
+                    self._build_lang_btn("be", "БЕЛ", "/flags/flag_by.png", lang == "be", tokens),
+                    ft.Container(
+                        width=1,
+                        height=18,
+                        margin=ft.Margin.symmetric(horizontal=4),
+                        bgcolor=ft.Colors.with_opacity(0.22, ft.Colors.WHITE),
+                    ),
+                    ft.IconButton(
+                        icon=ft.Icons.DARK_MODE_OUTLINED if not is_dark else ft.Icons.LIGHT_MODE_OUTLINED,
+                        icon_color=ft.Colors.WHITE,
+                        icon_size=18,
+                        width=32,
+                        height=32,
+                        padding=ft.Padding.all(4),
+                        tooltip="Переключить тему" if lang == "ru" else "Пераключыць тэму",
+                        on_click=self._toggle_theme,
+                    ),
+                ],
+            ),
         )
 
-        # Контент активного экрана
+        return ft.Container(
+            height=64,
+            padding=ft.Padding.symmetric(horizontal=20),
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment.TOP_LEFT,
+                end=ft.Alignment.BOTTOM_RIGHT,
+                colors=tokens["appbar_grad"],
+            ),
+            border=ft.Border.only(
+                bottom=ft.BorderSide(
+                    1.5,
+                    ft.Colors.with_opacity(0.65, tokens["accent_amber"] if is_dark else tokens["border_subtle"]),
+                )
+            ),
+            content=ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Row(
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Container(
+                                width=36,
+                                height=36,
+                                border_radius=10,
+                                bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.WHITE),
+                                alignment=ft.Alignment.CENTER,
+                                content=ft.Icon(ft.Icons.ECO, color=ft.Colors.WHITE, size=20),
+                            ),
+                            ft.Text(
+                                app_title,
+                                font_family=Fonts.SERIF,
+                                weight=ft.FontWeight.BOLD,
+                                size=20,
+                                color=ft.Colors.WHITE,
+                            ),
+                        ],
+                    ),
+                    lang_pill,
+                ],
+            ),
+        )
+
+    def _build_lang_btn(self, code: str, label: str, flag_src: str, is_active: bool, tokens: dict) -> ft.Control:
+        return ft.Container(
+            padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+            border_radius=Radius.CHIP,
+            bgcolor=ft.Colors.with_opacity(0.24, ft.Colors.WHITE) if is_active else ft.Colors.TRANSPARENT,
+            animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+            ink=True,
+            tooltip="Русский язык" if code == "ru" else "Беларуская мова",
+            on_click=lambda e, c=code: self._set_language(c),
+            content=ft.Row(
+                tight=True,
+                spacing=5,
+                controls=[
+                    ft.Container(
+                        width=15,
+                        height=10,
+                        border_radius=2,
+                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                        content=ft.Image(src=flag_src, fit="cover"),
+                    ),
+                    ft.Text(
+                        label,
+                        size=11,
+                        weight=ft.FontWeight.BOLD if is_active else ft.FontWeight.W_500,
+                        color=ft.Colors.WHITE if is_active else ft.Colors.with_opacity(0.80, ft.Colors.WHITE),
+                    ),
+                ],
+            ),
+        )
+
+    def _build_layout(self):
+        lang = self.language
+        is_dark = self.is_dark_mode()
+        tokens = get_tokens(is_dark)
+
+        self.page.bgcolor = tokens["bg_canvas"]
+        self.header_slot.content = self._build_header(lang, tokens)
+
         content_view = self._get_active_view()
         self.current_view_instance = content_view
+        self.view_switcher.content = content_view
 
-        # Нижняя мобильная панель навигации (NavigationBar)
+        # Нижняя панель навигации в цветах дизайн-системы
         bottom_nav = ft.NavigationBar(
             selected_index=self.current_nav_index,
             on_change=self._on_nav_change,
-            bgcolor=ft.Colors.SURFACE,
-            indicator_color=AppColors.PRIMARY_CONTAINER,
+            bgcolor=tokens["surface_card"],
+            indicator_color=tokens["primary_container"],
+            indicator_shape=ft.RoundedRectangleBorder(radius=Radius.NAV_INDICATOR),
+            shadow_color=ft.Colors.with_opacity(0.10, "#3A2E1A"),
+            elevation=6,
             destinations=[
                 ft.NavigationBarDestination(
                     icon=ft.Icons.AUTO_STORIES_OUTLINED,
                     selected_icon=ft.Icons.AUTO_STORIES,
-                    label="Каталог" if lang == "ru" else "Каталог"
+                    label="Каталог",
                 ),
                 ft.NavigationBarDestination(
                     icon=ft.Icons.MAP_OUTLINED,
                     selected_icon=ft.Icons.MAP,
-                    label="Карта РБ" if lang == "ru" else "Карта РБ"
+                    label="Карта РБ",
                 ),
                 ft.NavigationBarDestination(
                     icon=ft.Icons.AUTO_AWESOME_OUTLINED,
                     selected_icon=ft.Icons.AUTO_AWESOME,
-                    label="ИИ-Сканер" if lang == "ru" else "ІІ-Сканер"
+                    label="ИИ-Сканер" if lang == "ru" else "ІІ-Сканер",
                 ),
                 ft.NavigationBarDestination(
                     icon=ft.Icons.SCHOOL_OUTLINED,
                     selected_icon=ft.Icons.SCHOOL,
-                    label="Викторины" if lang == "ru" else "Віктарыны"
+                    label="Викторины" if lang == "ru" else "Віктарыны",
                 ),
                 ft.NavigationBarDestination(
                     icon=ft.Icons.BOOKMARK_BORDER,
                     selected_icon=ft.Icons.BOOKMARK,
-                    label="Дневник" if lang == "ru" else "Дзённік"
-                )
-            ]
+                    label="Дневник" if lang == "ru" else "Дзённік",
+                ),
+            ],
         )
 
-        centered_shell = ft.Container(
-            expand=True,
-            alignment=ft.Alignment.TOP_CENTER,
-            content=ft.Container(
-                expand=True,
-                max_width=1140,
-                content=content_view
-            )
-        )
-
-        self.page.appbar = app_bar
         self.page.navigation_bar = bottom_nav
-        self.page.add(centered_shell)
         self.page.update()
 
     def _get_active_view(self) -> ft.Control:
@@ -210,33 +260,36 @@ class RedBookApp:
             return SpeciesDetailView(
                 species_id=self.active_species_id,
                 on_back=self._back_to_catalog,
-                get_language=self.get_language
+                get_language=self.get_language,
+                is_dark_mode=self.is_dark_mode,
             )
 
         if self.current_nav_index == 0:
             return CatalogView(
                 on_select_species=self._select_species,
-                get_language=self.get_language
+                get_language=self.get_language,
+                is_dark_mode=self.is_dark_mode,
             )
         elif self.current_nav_index == 1:
             return MapView(
                 on_select_species=self._select_species,
-                get_language=self.get_language
+                get_language=self.get_language,
             )
         elif self.current_nav_index == 2:
             return AIScannerView(
                 on_select_species=self._select_species,
                 get_language=self.get_language,
-                file_picker=self.file_picker
+                file_picker=self.file_picker,
             )
         elif self.current_nav_index == 3:
             return QuizView(
                 get_language=self.get_language,
-                on_select_species=self._select_species
+                on_select_species=self._select_species,
+                is_dark_mode=self.is_dark_mode,
             )
         elif self.current_nav_index == 4:
             return DiaryView(
-                get_language=self.get_language
+                get_language=self.get_language,
             )
 
         return ft.Text("Раздел в разработке")
@@ -270,10 +323,11 @@ class RedBookApp:
             self.page.theme_mode = ft.ThemeMode.LIGHT
         self._build_layout()
 
+
 def main(page: ft.Page):
     RedBookApp(page)
+
 
 if __name__ == "__main__":
     runner = getattr(ft, "run", getattr(ft, "app", None))
     runner(main)
-
