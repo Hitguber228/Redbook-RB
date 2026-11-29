@@ -3,14 +3,14 @@ from typing import Dict, Any, List, Optional
 
 
 class Radius:
-    CARD = 20
-    BANNER = 24
-    BUTTON = 14
-    CHIP = 999
-    INPUT = 16
-    PHOTO_INNER = 16
-    PHOTO_PAGE = 20
-    BADGE = 10
+    PHOTO = 4
+    CHIP = 6
+    BUTTON = 10
+    INPUT = 10
+    ANSWER = 10
+    CARD = 12
+    PANEL = 20
+    BANNER = 20
     NAV_INDICATOR = 16
 
 
@@ -20,50 +20,52 @@ class Fonts:
 
 
 LIGHT_TOKENS: Dict[str, Any] = {
-    "bg_canvas": "#F3EFE6",
-    "surface_card": "#FBF9F4",
-    "surface_elevated": "#FFFFFF",
-    "border_subtle": "#E2DBCB",
-    "text_primary": "#1E2A25",
-    "text_secondary": "#5F6B64",
-    "primary": "#1F4D3A",
-    "on_primary": "#F6F3EA",
-    "primary_container": "#D5E5D9",
-    "accent_crimson": "#9E2B3A",
-    "accent_amber": "#C58A1B",
-    "accent_slate": "#3F5E73",
-    "accent_voice": "#5B84A0",
-    "accent_earth": "#7A5A3C",
-    "cat_i": "#9E2B3A",
+    "bg_canvas": "#E4E9E0",
+    "surface_card": "#F4F6F0",
+    "surface_elevated": "#FAFBF5",
+    "border_subtle": "#CBD3C6",
+    "text_primary": "#16201C",
+    "text_secondary": "#55645C",
+    "primary": "#1C4234",
+    "on_primary": "#EEF3EA",
+    "primary_container": "#CFDFD3",
+    "accent_crimson": "#A8243A",
+    "accent_amber": "#B7791F",
+    "accent_slate": "#35596B",
+    "accent_voice": "#5E8599",
+    "accent_earth": "#6F5A45",
+    "cat_i": "#A8243A",
     "cat_ii": "#C2571A",
-    "cat_iii": "#C58A1B",
+    "cat_iii": "#B7791F",
     "cat_iv": "#4F7A3A",
-    "appbar_grad": ["#1F4D3A", "#2B5E4A"],
-    "cert_bg": "#FBF6E9",
+    "appbar_bg": "#1C4234",
+    "cert_bg": "#F5F2E8",
+    "map_bg": "#DDE3D8",
     "is_dark": False,
 }
 
 DARK_TOKENS: Dict[str, Any] = {
-    "bg_canvas": "#12171A",
-    "surface_card": "#1B2226",
-    "surface_elevated": "#243037",
-    "border_subtle": "#2E3A40",
-    "text_primary": "#ECE8DD",
-    "text_secondary": "#9AA8A3",
-    "primary": "#6FBF9A",
-    "on_primary": "#0B1F17",
-    "primary_container": "#244636",
-    "accent_crimson": "#E07A86",
-    "accent_amber": "#E3B04B",
-    "accent_slate": "#7FA6BF",
-    "accent_voice": "#8DB4CE",
-    "accent_earth": "#C19A72",
-    "cat_i": "#E07A86",
+    "bg_canvas": "#0F1613",
+    "surface_card": "#172019",
+    "surface_elevated": "#1F2A23",
+    "border_subtle": "#2B3830",
+    "text_primary": "#E3E8E0",
+    "text_secondary": "#9BAAA1",
+    "primary": "#7CC4A4",
+    "on_primary": "#0A1A13",
+    "primary_container": "#234637",
+    "accent_crimson": "#E4808F",
+    "accent_amber": "#E2AE55",
+    "accent_slate": "#86AFC2",
+    "accent_voice": "#A8C6D6",
+    "accent_earth": "#BFA68A",
+    "cat_i": "#E4808F",
     "cat_ii": "#E8925A",
-    "cat_iii": "#E3B04B",
+    "cat_iii": "#E2AE55",
     "cat_iv": "#8DBF6E",
-    "appbar_grad": ["#1B2226", "#1F2D2B"],
-    "cert_bg": "#1D2427",
+    "appbar_bg": "#172019",
+    "cert_bg": "#172019",
+    "map_bg": "#141C19",
     "is_dark": True,
 }
 
@@ -72,86 +74,70 @@ def get_tokens(is_dark: bool = False) -> Dict[str, Any]:
     return DARK_TOKENS if is_dark else LIGHT_TOKENS
 
 
-def get_card_shadow(is_dark: bool = False, hovered: bool = False) -> List[ft.BoxShadow]:
+def get_elevated_shadow(is_dark: bool = False) -> List[ft.BoxShadow]:
+    """Тень только для приподнятых элементов: панелей карты, модалок, поля ввода, FAB."""
     if is_dark:
         return [
             ft.BoxShadow(
                 spread_radius=0,
-                blur_radius=24 if hovered else 20,
-                offset=ft.Offset(0, 10 if hovered else 8),
-                color=ft.Colors.with_opacity(0.45 if hovered else 0.35, "#000000"),
+                blur_radius=24,
+                offset=ft.Offset(0, 10),
+                color=ft.Colors.with_opacity(0.40, "#000000"),
             )
-        ]
-    if hovered:
-        return [
-            ft.BoxShadow(
-                spread_radius=0,
-                blur_radius=4,
-                offset=ft.Offset(0, 2),
-                color=ft.Colors.with_opacity(0.08, "#3A2E1A"),
-            ),
-            ft.BoxShadow(
-                spread_radius=0,
-                blur_radius=28,
-                offset=ft.Offset(0, 12),
-                color=ft.Colors.with_opacity(0.14, "#3A2E1A"),
-            ),
         ]
     return [
         ft.BoxShadow(
             spread_radius=0,
-            blur_radius=2,
+            blur_radius=3,
             offset=ft.Offset(0, 1),
-            color=ft.Colors.with_opacity(0.06, "#3A2E1A"),
+            color=ft.Colors.with_opacity(0.08, "#16201C"),
         ),
         ft.BoxShadow(
             spread_radius=0,
-            blur_radius=16,
-            offset=ft.Offset(0, 6),
-            color=ft.Colors.with_opacity(0.08, "#3A2E1A"),
+            blur_radius=24,
+            offset=ft.Offset(0, 10),
+            color=ft.Colors.with_opacity(0.12, "#16201C"),
         ),
     ]
+
+
+def get_card_shadow(is_dark: bool = False, hovered: bool = False) -> Optional[List[ft.BoxShadow]]:
+    """В v2 карточки плоские: без тени в покое и без подъёма при hover."""
+    return None
 
 
 def get_card_border(
     is_dark: bool = False,
     hovered: bool = False,
     accent_color: Optional[str] = None,
-) -> Optional[ft.Border]:
+) -> ft.Border:
     tokens = get_tokens(is_dark)
-    if hovered and accent_color:
-        return ft.Border.all(1.5, accent_color)
-    if is_dark:
-        return ft.Border.all(1, tokens["border_subtle"])
-    return None
+    if hovered:
+        return ft.Border.all(1, ft.Colors.with_opacity(0.45, tokens["primary"]))
+    return ft.Border.all(1, tokens["border_subtle"])
 
 
 class AppColors:
-    # Обратная совместимость + обновлённая природная палитра полевого атласа
     PRIMARY = LIGHT_TOKENS["primary"]
     PRIMARY_LIGHT = "#2B5E4A"
     PRIMARY_CONTAINER = LIGHT_TOKENS["primary_container"]
-    SECONDARY = "#B7E4C7"
+    SECONDARY = "#CFDFD3"
 
-    # Фоны
     BG_LIGHT = LIGHT_TOKENS["bg_canvas"]
     BG_DARK = DARK_TOKENS["bg_canvas"]
     SURFACE_LIGHT = LIGHT_TOKENS["surface_card"]
     SURFACE_DARK = DARK_TOKENS["surface_card"]
 
-    # Текст
     TEXT_MAIN_LIGHT = LIGHT_TOKENS["text_primary"]
     TEXT_MUTED_LIGHT = LIGHT_TOKENS["text_secondary"]
     TEXT_MAIN_DARK = DARK_TOKENS["text_primary"]
     TEXT_MUTED_DARK = DARK_TOKENS["text_secondary"]
 
-    # Акценты
     CRIMSON = LIGHT_TOKENS["accent_crimson"]
     AMBER = LIGHT_TOKENS["accent_amber"]
     SLATE = LIGHT_TOKENS["accent_slate"]
     EARTH = LIGHT_TOKENS["accent_earth"]
 
-    # Официальные охранные категории Красной книги РБ
     CAT_I = LIGHT_TOKENS["cat_i"]
     CAT_II = LIGHT_TOKENS["cat_ii"]
     CAT_III = LIGHT_TOKENS["cat_iii"]
@@ -174,16 +160,16 @@ def get_category_color(cat: str, is_dark: bool = False) -> str:
 def get_category_label(cat: str, lang: str = "ru") -> str:
     if lang == "be":
         labels = {
-            "I": "I Катэгорыя (На мяжы знікнення)",
-            "II": "II Катэгорыя (Знікаючыя)",
-            "III": "III Катэгорыя (Уразлівыя)",
-            "IV": "IV Катэгорыя (Пад кантролем)",
+            "I": "Катэгорыя I: на мяжы знікнення",
+            "II": "Катэгорыя II: знікаючы від",
+            "III": "Катэгорыя III: уразлівы від",
+            "IV": "Катэгорыя IV: патрабуе кантролю",
         }
     else:
         labels = {
-            "I": "I Категория (На грани исчезновения)",
-            "II": "II Категория (Исчезающие)",
-            "III": "III Категория (Уязвимые)",
-            "IV": "IV Категория (Требующие контроля)",
+            "I": "Категория I: на грани исчезновения",
+            "II": "Категория II: исчезающий вид",
+            "III": "Категория III: уязвимый вид",
+            "IV": "Категория IV: требует контроля",
         }
     return labels.get(cat, f"Категория {cat}")

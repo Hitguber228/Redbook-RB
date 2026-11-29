@@ -104,7 +104,7 @@ class SpeciesDetailView(ft.Container):
                 ft.Container(
                     expand=True,
                     height=38,
-                    border_radius=Radius.BADGE,
+                    border_radius=Radius.CHIP,
                     bgcolor=tokens["primary"] if is_active else tokens["bg_canvas"],
                     border=ft.Border.all(1, tokens["primary"] if is_active else tokens["border_subtle"]),
                     alignment=ft.Alignment.CENTER,
@@ -275,122 +275,96 @@ class SpeciesDetailView(ft.Container):
             ],
         )
 
-        # Широкая плашка охранного статуса
+        # Краткое объяснение охранного статуса (1 предложение)
+        status_hints_ru = {
+            "I": "Вид на грани исчезновения: любое изъятие, беспокойство или разрушение мест обитания строго запрещено.",
+            "II": "Исчезающий вид: численность быстро сокращается, требуется строгая охрана биотопов.",
+            "III": "Уязвимый вид: сбор, отлов и повреждение в дикой природе запрещены законом.",
+            "IV": "Вид под контролем: состояние популяции требует постоянного научного мониторинга.",
+        }
+        status_hints_be = {
+            "I": "Від на мяжы знікнення: любое выманне ці разбурэнне месцаў пражывання строга забаронена.",
+            "II": "Знікаючы від: колькасць хутка скарачаецца, патрабуецца строгая ахова біятопаў.",
+            "III": "Уразлівы від: збор, адлоў і пашкоджанне ў дзікай прыродзе забаронены законам.",
+            "IV": "Від пад кантролем: стан папуляцыі патрабуе пастаяннага навуковага маніторынгу.",
+        }
+        status_hint = (status_hints_be if lang == "be" else status_hints_ru).get(sp["category"], "")
+
+        # Блок «Охранный статус» с полосой 4px слева и заливкой 10%
         status_banner = ft.Container(
-            padding=ft.Padding.symmetric(horizontal=18, vertical=12),
-            border_radius=Radius.INPUT,
-            bgcolor=ft.Colors.with_opacity(0.14, cat_color),
-            border=ft.Border.all(1, cat_color),
-            content=ft.Row(
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            border_radius=Radius.CARD,
+            bgcolor=ft.Colors.with_opacity(0.10, cat_color),
+            border=ft.Border.only(left=ft.BorderSide(4, cat_color)),
+            padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+            content=ft.Column(
+                spacing=4,
+                horizontal_alignment=ft.CrossAxisAlignment.START,
                 controls=[
-                    ft.Icon(ft.Icons.VERIFIED_USER, color=cat_color, size=22),
-                    ft.Column(
-                        spacing=2,
-                        expand=True,
-                        controls=[
-                            ft.Text(
-                                get_category_label(sp["category"], lang),
-                                size=14,
-                                weight=ft.FontWeight.BOLD,
-                                color=cat_color,
-                            ),
-                            ft.Text(
-                                f"{'Царство' if lang == 'ru' else 'Царства'}: {kingdom_name} • {'Группа' if lang == 'ru' else 'Група'}: {taxon_name}",
-                                size=12,
-                                color=tokens["text_secondary"],
-                            ),
-                        ],
+                    ft.Text(
+                        get_category_label(sp["category"], lang),
+                        size=14,
+                        weight=ft.FontWeight.BOLD,
+                        color=cat_color,
+                    ),
+                    ft.Text(
+                        status_hint,
+                        size=13,
+                        color=tokens["text_primary"],
                     ),
                 ],
             ),
         )
 
-        # Геройский блок: Фото со scrim + белым заголовком и описанием
+        # Двухколоночный блок: 5/12 чистое фото-плашка слева (без текста/градиента), 7/12 текст справа
         hero_section = ft.ResponsiveRow(
-            spacing=18,
+            spacing=20,
             controls=[
                 ft.Container(
-                    col={"sm": 12, "md": 6},
-                    border_radius=Radius.PHOTO_PAGE,
-                    clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                    shadow=get_card_shadow(is_dark),
-                    content=ft.Stack(
-                        controls=[
-                            ft.Image(
-                                src=sp["image_url"],
+                    col={"sm": 12, "md": 5},
+                    padding=8,
+                    border_radius=Radius.CARD,
+                    bgcolor=tokens["surface_card"],
+                    border=get_card_border(is_dark),
+                    content=ft.Container(
+                        border_radius=Radius.PHOTO,
+                        border=ft.Border.all(1, tokens["border_subtle"]),
+                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                        content=ft.Image(
+                            src=sp["image_url"],
+                            height=320,
+                            width=float("inf"),
+                            fit="cover",
+                            error_content=ft.Container(
                                 height=320,
-                                width=float("inf"),
-                                fit="cover",
-                                error_content=ft.Container(
-                                    height=320,
-                                    bgcolor=tokens["surface_card"],
-                                    alignment=ft.Alignment.CENTER,
-                                    content=ft.Column(
-                                        alignment=ft.MainAxisAlignment.CENTER,
-                                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                        spacing=8,
-                                        controls=[
-                                            ft.Icon(ft.Icons.ECO, size=48, color=cat_color),
-                                            ft.Text(title, size=14, color=tokens["text_secondary"], weight=ft.FontWeight.BOLD),
-                                        ],
-                                    ),
-                                ),
-                            ),
-                            ft.Container(
-                                bottom=0,
-                                left=0,
-                                right=0,
-                                height=110,
-                                gradient=ft.LinearGradient(
-                                    begin=ft.Alignment.TOP_CENTER,
-                                    end=ft.Alignment.BOTTOM_CENTER,
-                                    colors=[ft.Colors.TRANSPARENT, ft.Colors.with_opacity(0.65, "#000000")],
-                                ),
-                            ),
-                            ft.Container(
-                                bottom=14,
-                                left=16,
-                                right=16,
+                                bgcolor=ft.Colors.with_opacity(0.40, tokens["border_subtle"]),
+                                alignment=ft.Alignment.CENTER,
                                 content=ft.Column(
-                                    spacing=2,
+                                    alignment=ft.MainAxisAlignment.CENTER,
+                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                    spacing=8,
                                     controls=[
-                                        ft.Text(
-                                            title,
-                                            font_family=Fonts.SERIF,
-                                            size=22,
-                                            weight=ft.FontWeight.BOLD,
-                                            color=ft.Colors.WHITE,
-                                        ),
-                                        ft.Text(
-                                            sp["name_lat"],
-                                            font_family=Fonts.SERIF,
-                                            size=14,
-                                            italic=True,
-                                            color=ft.Colors.with_opacity(0.88, ft.Colors.WHITE),
-                                        ),
+                                        ft.Icon(ft.Icons.ECO, size=44, color=ft.Colors.with_opacity(0.40, cat_color)),
+                                        ft.Text("Фото нет" if lang == "ru" else "Фота няма", size=13, color=tokens["text_secondary"]),
                                     ],
                                 ),
                             ),
-                        ]
+                        ),
                     ),
                 ),
                 ft.Container(
-                    col={"sm": 12, "md": 6},
+                    col={"sm": 12, "md": 7},
                     padding=20,
                     border_radius=Radius.CARD,
                     bgcolor=tokens["surface_card"],
                     border=get_card_border(is_dark),
-                    shadow=get_card_shadow(is_dark),
                     content=ft.Column(
-                        spacing=10,
+                        spacing=12,
                         horizontal_alignment=ft.CrossAxisAlignment.START,
                         controls=[
                             ft.Text(
                                 title,
                                 font_family=Fonts.SERIF,
-                                size=24,
+                                size=26,
                                 weight=ft.FontWeight.BOLD,
                                 color=tokens["text_primary"],
                             ),
@@ -401,8 +375,14 @@ class SpeciesDetailView(ft.Container):
                                 italic=True,
                                 color=tokens["text_secondary"],
                             ),
-                            ft.Divider(height=1, color=tokens["border_subtle"]),
-                            ft.Text(desc, size=14, color=tokens["text_primary"]),
+                            ft.Text(
+                                f"{'Царство' if lang == 'ru' else 'Царства'}: {kingdom_name} • {'Группа' if lang == 'ru' else 'Група'}: {taxon_name}",
+                                size=12,
+                                weight=ft.FontWeight.W_500,
+                                color=tokens["text_secondary"],
+                            ),
+                            status_banner,
+                            ft.Text(desc, size=15, color=tokens["text_primary"]),
                             audio_section,
                         ],
                     ),
@@ -410,7 +390,7 @@ class SpeciesDetailView(ft.Container):
             ],
         )
 
-        # Двухколоночный блок деталей на десктопе
+        # Двухколоночный блок деталей на десктопе (плоские карточки)
         details_grid = ft.ResponsiveRow(
             spacing=18,
             run_spacing=18,
@@ -426,7 +406,6 @@ class SpeciesDetailView(ft.Container):
                                 border_radius=Radius.CARD,
                                 bgcolor=tokens["surface_card"],
                                 border=get_card_border(is_dark),
-                                shadow=get_card_shadow(is_dark),
                                 content=ft.Column(
                                     spacing=10,
                                     horizontal_alignment=ft.CrossAxisAlignment.START,
@@ -438,14 +417,14 @@ class SpeciesDetailView(ft.Container):
                                                 ft.Text(
                                                     "Морфологические признаки" if lang == "ru" else "Марфалагічныя прыкметы",
                                                     font_family=Fonts.SERIF,
-                                                    weight=ft.FontWeight.BOLD,
-                                                    size=16,
+                                                    weight=ft.FontWeight.W_600,
+                                                    size=18,
                                                     color=tokens["text_primary"],
                                                 ),
                                             ],
                                         ),
                                         ft.Divider(height=1, color=tokens["border_subtle"]),
-                                        ft.Text(morphology_text, size=14, color=tokens["text_primary"]),
+                                        ft.Text(morphology_text, size=15, color=tokens["text_primary"]),
                                     ],
                                 ),
                             ),
@@ -464,7 +443,6 @@ class SpeciesDetailView(ft.Container):
                                 border_radius=Radius.CARD,
                                 bgcolor=tokens["surface_card"],
                                 border=get_card_border(is_dark),
-                                shadow=get_card_shadow(is_dark),
                                 content=ft.Column(
                                     spacing=10,
                                     horizontal_alignment=ft.CrossAxisAlignment.START,
@@ -476,13 +454,13 @@ class SpeciesDetailView(ft.Container):
                                                 ft.Text(
                                                     "Места обитания и ареал" if lang == "ru" else "Месцы пражывання і арэал",
                                                     font_family=Fonts.SERIF,
-                                                    weight=ft.FontWeight.BOLD,
-                                                    size=16,
+                                                    weight=ft.FontWeight.W_600,
+                                                    size=18,
                                                     color=tokens["text_primary"],
                                                 ),
                                             ],
                                         ),
-                                        ft.Text(habitat_text, size=14, color=tokens["text_primary"]),
+                                        ft.Text(habitat_text, size=15, color=tokens["text_primary"]),
                                         ft.Text("Области обитания:" if lang == "ru" else "Вобласці пражывання:", weight=ft.FontWeight.BOLD, size=12, color=tokens["text_secondary"]),
                                         ft.Row(wrap=True, spacing=6, controls=region_chips),
                                         ft.Text("Заказники и нацпарки:" if lang == "ru" else "Заказнікі і нацпаркі:", weight=ft.FontWeight.BOLD, size=12, color=tokens["text_secondary"]),
@@ -495,7 +473,6 @@ class SpeciesDetailView(ft.Container):
                                 border_radius=Radius.CARD,
                                 bgcolor=tokens["surface_card"],
                                 border=get_card_border(is_dark),
-                                shadow=get_card_shadow(is_dark),
                                 content=ft.Column(
                                     spacing=10,
                                     horizontal_alignment=ft.CrossAxisAlignment.START,
@@ -507,8 +484,8 @@ class SpeciesDetailView(ft.Container):
                                                 ft.Text(
                                                     "Фенологический календарь" if lang == "ru" else "Феналагічны каляндар",
                                                     font_family=Fonts.SERIF,
-                                                    weight=ft.FontWeight.BOLD,
-                                                    size=16,
+                                                    weight=ft.FontWeight.W_600,
+                                                    size=18,
                                                     color=tokens["text_primary"],
                                                 ),
                                             ],
@@ -538,9 +515,9 @@ class SpeciesDetailView(ft.Container):
                                                 ft.Text(
                                                     "Охрана и закон (ст. 16.8 КоАП РБ)" if lang == "ru" else "Ахова і закон (арт. 16.8 КаАП РБ)",
                                                     font_family=Fonts.SERIF,
-                                                    weight=ft.FontWeight.BOLD,
+                                                    weight=ft.FontWeight.W_600,
                                                     color=tokens["accent_crimson"],
-                                                    size=15,
+                                                    size=16,
                                                 ),
                                             ],
                                         ),
@@ -556,7 +533,7 @@ class SpeciesDetailView(ft.Container):
                                         ),
                                         ft.Container(
                                             padding=10,
-                                            border_radius=Radius.BADGE,
+                                            border_radius=Radius.CHIP,
                                             bgcolor=ft.Colors.with_opacity(0.14, tokens["accent_crimson"]),
                                             content=ft.Row(
                                                 tight=True,
@@ -589,7 +566,6 @@ class SpeciesDetailView(ft.Container):
             spacing=18,
             controls=[
                 header_nav,
-                status_banner,
                 hero_section,
                 details_grid,
                 ft.Container(height=24),

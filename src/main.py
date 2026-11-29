@@ -16,7 +16,6 @@ class RedBookApp:
         self.current_nav_index = 0
         self.active_species_id: Optional[str] = None
 
-        # Инициализация сервиса выбора файлов для ИИ-сканера
         self.file_picker = ft.FilePicker()
         if hasattr(self.page, "services") and hasattr(self.page.services, "register_service"):
             try:
@@ -26,15 +25,15 @@ class RedBookApp:
 
         self._configure_page()
 
-        # Единый контейнер с плавным переходом между экранами
+        # Короткий fade без сдвигов (200ms, easeOut)
         self.view_switcher = ft.AnimatedSwitcher(
             content=ft.Container(),
             expand=True,
             transition=ft.AnimatedSwitcherTransition.FADE,
-            duration=260,
-            reverse_duration=200,
+            duration=200,
+            reverse_duration=160,
             switch_in_curve=ft.AnimationCurve.EASE_OUT,
-            switch_out_curve=ft.AnimationCurve.EASE_IN,
+            switch_out_curve=ft.AnimationCurve.EASE_OUT,
         )
         self.header_slot = ft.Container()
         self.centered_shell = ft.Container(
@@ -60,7 +59,7 @@ class RedBookApp:
         self._build_layout()
 
     def _configure_page(self):
-        self.page.title = "Интерактивная красная книга Республики Беларусь"
+        self.page.title = "Красная книга Республики Беларусь"
         self.page.theme_mode = ft.ThemeMode.LIGHT
         self.page.padding = 0
         self.page.spacing = 0
@@ -76,7 +75,6 @@ class RedBookApp:
         )
 
     def _on_keyboard_event(self, e: ft.KeyboardEvent):
-        # Поддержка вставки фото из буфера обмена (Ctrl+V)
         if (e.ctrl or e.meta) and e.key and e.key.upper() == "V":
             if hasattr(self, "current_view_instance") and hasattr(self.current_view_instance, "_paste_from_clipboard"):
                 self.current_view_instance._paste_from_clipboard()
@@ -96,11 +94,12 @@ class RedBookApp:
     def _build_header(self, lang: str, tokens: dict) -> ft.Control:
         app_title = "Красная книга Беларуси" if lang == "ru" else "Чырвоная кніга Беларусі"
         is_dark = tokens["is_dark"]
+        header_text_color = tokens["text_primary"] if is_dark else tokens["on_primary"]
 
-        # Единый полупрозрачный сегмент управления (язык + тема)
+        # Единый сегмент: полупрозрачная заливка on_primary 12%, активный язык на surface_card
         lang_pill = ft.Container(
-            border_radius=Radius.CHIP,
-            bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.WHITE),
+            border_radius=Radius.BUTTON,
+            bgcolor=ft.Colors.with_opacity(0.12, tokens["on_primary"] if not is_dark else ft.Colors.WHITE),
             padding=ft.Padding.all(3),
             content=ft.Row(
                 tight=True,
@@ -110,13 +109,13 @@ class RedBookApp:
                     self._build_lang_btn("be", "БЕЛ", "/flags/flag_by.png", lang == "be", tokens),
                     ft.Container(
                         width=1,
-                        height=18,
+                        height=16,
                         margin=ft.Margin.symmetric(horizontal=4),
-                        bgcolor=ft.Colors.with_opacity(0.22, ft.Colors.WHITE),
+                        bgcolor=ft.Colors.with_opacity(0.20, header_text_color),
                     ),
                     ft.IconButton(
                         icon=ft.Icons.DARK_MODE_OUTLINED if not is_dark else ft.Icons.LIGHT_MODE_OUTLINED,
-                        icon_color=ft.Colors.WHITE,
+                        icon_color=header_text_color,
                         icon_size=18,
                         width=32,
                         height=32,
@@ -128,19 +127,13 @@ class RedBookApp:
             ),
         )
 
+        # Сплошной AppBar без градиента, нижняя граница 1px #000000 20%
         return ft.Container(
             height=64,
-            padding=ft.Padding.symmetric(horizontal=20),
-            gradient=ft.LinearGradient(
-                begin=ft.Alignment.TOP_LEFT,
-                end=ft.Alignment.BOTTOM_RIGHT,
-                colors=tokens["appbar_grad"],
-            ),
+            padding=ft.Padding.symmetric(horizontal=24),
+            bgcolor=tokens["appbar_bg"],
             border=ft.Border.only(
-                bottom=ft.BorderSide(
-                    1.5,
-                    ft.Colors.with_opacity(0.65, tokens["accent_amber"] if is_dark else tokens["border_subtle"]),
-                )
+                bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.20, "#000000"))
             ),
             content=ft.Row(
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -150,20 +143,13 @@ class RedBookApp:
                         spacing=12,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Container(
-                                width=36,
-                                height=36,
-                                border_radius=10,
-                                bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.WHITE),
-                                alignment=ft.Alignment.CENTER,
-                                content=ft.Icon(ft.Icons.ECO, color=ft.Colors.WHITE, size=20),
-                            ),
+                            ft.Icon(ft.Icons.ECO, color=header_text_color, size=22),
                             ft.Text(
                                 app_title,
                                 font_family=Fonts.SERIF,
                                 weight=ft.FontWeight.BOLD,
                                 size=20,
-                                color=ft.Colors.WHITE,
+                                color=header_text_color,
                             ),
                         ],
                     ),
@@ -173,11 +159,14 @@ class RedBookApp:
         )
 
     def _build_lang_btn(self, code: str, label: str, flag_src: str, is_active: bool, tokens: dict) -> ft.Control:
+        is_dark = tokens["is_dark"]
+        inactive_fg = tokens["text_secondary"] if is_dark else ft.Colors.with_opacity(0.85, tokens["on_primary"])
+        active_fg = tokens["primary"]
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=9, vertical=5),
-            border_radius=Radius.CHIP,
-            bgcolor=ft.Colors.with_opacity(0.24, ft.Colors.WHITE) if is_active else ft.Colors.TRANSPARENT,
-            animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+            border_radius=8,
+            bgcolor=tokens["surface_card"] if is_active else ft.Colors.TRANSPARENT,
+            animate=ft.Animation(150, ft.AnimationCurve.EASE_OUT),
             ink=True,
             tooltip="Русский язык" if code == "ru" else "Беларуская мова",
             on_click=lambda e, c=code: self._set_language(c),
@@ -196,7 +185,7 @@ class RedBookApp:
                         label,
                         size=11,
                         weight=ft.FontWeight.BOLD if is_active else ft.FontWeight.W_500,
-                        color=ft.Colors.WHITE if is_active else ft.Colors.with_opacity(0.80, ft.Colors.WHITE),
+                        color=active_fg if is_active else inactive_fg,
                     ),
                 ],
             ),
@@ -214,15 +203,14 @@ class RedBookApp:
         self.current_view_instance = content_view
         self.view_switcher.content = content_view
 
-        # Нижняя панель навигации в цветах дизайн-системы
+        # NavigationBar: плоский surface_card, без тени, пилюля primary_container (radius 16)
         bottom_nav = ft.NavigationBar(
             selected_index=self.current_nav_index,
             on_change=self._on_nav_change,
             bgcolor=tokens["surface_card"],
             indicator_color=tokens["primary_container"],
             indicator_shape=ft.RoundedRectangleBorder(radius=Radius.NAV_INDICATOR),
-            shadow_color=ft.Colors.with_opacity(0.10, "#3A2E1A"),
-            elevation=6,
+            elevation=0,
             destinations=[
                 ft.NavigationBarDestination(
                     icon=ft.Icons.AUTO_STORIES_OUTLINED,
@@ -237,7 +225,7 @@ class RedBookApp:
                 ft.NavigationBarDestination(
                     icon=ft.Icons.AUTO_AWESOME_OUTLINED,
                     selected_icon=ft.Icons.AUTO_AWESOME,
-                    label="ИИ-Сканер" if lang == "ru" else "ІІ-Сканер",
+                    label="ИИ-сканер" if lang == "ru" else "ІІ-сканер",
                 ),
                 ft.NavigationBarDestination(
                     icon=ft.Icons.SCHOOL_OUTLINED,
@@ -274,12 +262,14 @@ class RedBookApp:
             return MapView(
                 on_select_species=self._select_species,
                 get_language=self.get_language,
+                is_dark_mode=self.is_dark_mode,
             )
         elif self.current_nav_index == 2:
             return AIScannerView(
                 on_select_species=self._select_species,
                 get_language=self.get_language,
                 file_picker=self.file_picker,
+                is_dark_mode=self.is_dark_mode,
             )
         elif self.current_nav_index == 3:
             return QuizView(
@@ -290,6 +280,7 @@ class RedBookApp:
         elif self.current_nav_index == 4:
             return DiaryView(
                 get_language=self.get_language,
+                is_dark_mode=self.is_dark_mode,
             )
 
         return ft.Text("Раздел в разработке")

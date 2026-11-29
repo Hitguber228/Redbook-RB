@@ -1,16 +1,31 @@
 import os
 import time
 import flet as ft
-from typing import Callable, Optional
+from typing import Callable, Optional, Dict, Any
 from ...services.ai_service import ai_service
-from ..theme import AppColors, get_category_color
+from ..theme import (
+    AppColors,
+    Fonts,
+    Radius,
+    get_tokens,
+    get_elevated_shadow,
+    get_card_border,
+    get_category_color,
+)
 
 class AIScannerView(ft.Container):
-    def __init__(self, on_select_species: Callable[[str], None], get_language: Callable[[], str], file_picker: Optional[ft.FilePicker] = None):
+    def __init__(
+        self,
+        on_select_species: Callable[[str], None],
+        get_language: Callable[[], str],
+        file_picker: Optional[ft.FilePicker] = None,
+        is_dark_mode: Optional[Callable[[], bool]] = None,
+    ):
         super().__init__()
         self.expand = True
         self.on_select_species = on_select_species
         self.get_language = get_language
+        self.is_dark_mode_fn = is_dark_mode
         self.active_tab = 0 # 0: Сканер, 1: Чат-гид
         self.scanner_result: Optional[dict] = None
         self.chat_messages = []
@@ -26,6 +41,25 @@ class AIScannerView(ft.Container):
         self.file_picker.on_result = self._on_file_picked
 
         self._build_ui()
+
+    def _is_dark(self) -> bool:
+        if self.is_dark_mode_fn:
+            return self.is_dark_mode_fn()
+        try:
+            if self.page:
+                return self.page.theme_mode == ft.ThemeMode.DARK
+        except RuntimeError:
+            pass
+        return False
+
+    def _tokens(self) -> Dict[str, Any]:
+        return get_tokens(self._is_dark())
+
+    def _safe_update(self):
+        try:
+            self.update()
+        except RuntimeError:
+            pass
 
     def _open_camera_capture(self, e=None):
         """Активация камеры смартфона (Android / iOS / Web)"""
@@ -180,26 +214,30 @@ class AIScannerView(ft.Container):
 
     def _build_ui(self):
         lang = self.get_language()
+        tokens = self._tokens()
+        self.bgcolor = tokens["bg_canvas"]
 
         # Вкладки: Сканер видов / Диалог с гидом
         tabs_header = ft.Row(
             spacing=10,
             controls=[
                 ft.FilledButton(
-                    content=ft.Text("ИИ-Определитель" if lang == "ru" else "ІІ-Азначнік"),
+                    content=ft.Text("ИИ-определитель" if lang == "ru" else "ІІ-азначнік", weight=ft.FontWeight.W_600),
                     icon=ft.Icons.CAMERA_ALT,
                     style=ft.ButtonStyle(
-                        bgcolor=AppColors.PRIMARY if self.active_tab == 0 else ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                        color=ft.Colors.WHITE if self.active_tab == 0 else ft.Colors.ON_SURFACE
+                        bgcolor=tokens["primary"] if self.active_tab == 0 else tokens["surface_card"],
+                        color=tokens["on_primary"] if self.active_tab == 0 else tokens["text_primary"],
+                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
                     ),
                     on_click=lambda e: self._switch_tab(0)
                 ),
                 ft.FilledButton(
-                    content=ft.Text("Гид-натуралист" if lang == "ru" else "Гід-натураліст"),
+                    content=ft.Text("Гид-натуралист" if lang == "ru" else "Гід-натураліст", weight=ft.FontWeight.W_600),
                     icon=ft.Icons.CHAT,
                     style=ft.ButtonStyle(
-                        bgcolor=AppColors.PRIMARY if self.active_tab == 1 else ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                        color=ft.Colors.WHITE if self.active_tab == 1 else ft.Colors.ON_SURFACE
+                        bgcolor=tokens["primary"] if self.active_tab == 1 else tokens["surface_card"],
+                        color=tokens["on_primary"] if self.active_tab == 1 else tokens["text_primary"],
+                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
                     ),
                     on_click=lambda e: self._switch_tab(1)
                 )
@@ -215,15 +253,15 @@ class AIScannerView(ft.Container):
             expand=True,
             spacing=14,
             controls=[
-                ft.Container(padding=ft.Padding.only(left=16, right=16, top=16), content=tabs_header),
-                ft.Container(expand=True, padding=ft.Padding.only(left=16, right=16, bottom=16), content=tab_content)
+                ft.Container(padding=ft.Padding.only(left=20, right=20, top=16), content=tabs_header),
+                ft.Container(expand=True, padding=ft.Padding.only(left=20, right=20, bottom=16), content=tab_content)
             ]
         )
 
     def _switch_tab(self, tab_idx: int):
         self.active_tab = tab_idx
         self._build_ui()
-        self.update()
+        self._safe_update()
 
     def _build_scanner_tab(self, lang: str) -> ft.Control:
         self.input_field = ft.TextField(
@@ -421,65 +459,98 @@ class AIScannerView(ft.Container):
                 )
             )
         else:
-            # СОСТОЯНИЕ Б: ПЕРВИЧНАЯ ЗАГРУЗКА
-            upload_card = ft.Card(
-                elevation=1,
-                content=ft.Container(
-                    padding=20,
-                    border_radius=16,
-                    border=ft.Border.all(1.5, AppColors.PRIMARY),
-                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                    content=ft.Column(
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=14,
-                        controls=[
-                            ft.Icon(ft.Icons.ADD_A_PHOTO_ROUNDED, size=46, color=AppColors.PRIMARY),
-                            ft.Column(
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                spacing=3,
-                                controls=[
-                                    ft.Text(
-                                        "Загрузить фото для ИИ-распознавания" if lang == "ru" else "Загрузіць фота для ІІ-распазнавання",
-                                        size=16,
-                                        weight=ft.FontWeight.BOLD,
-                                        text_align=ft.TextAlign.CENTER
+            # СОСТОЯНИЕ Б: ПЕРВИЧНАЯ ЗАГРУЗКА (v2: круг primary_container + hover-подсветка)
+            tokens = self._tokens()
+            is_dark = tokens["is_dark"]
+            upload_box = ft.Container(
+                padding=24,
+                border_radius=Radius.CARD,
+                border=ft.Border.all(1.5, tokens["border_subtle"]),
+                bgcolor=tokens["surface_card"],
+                animate=ft.Animation(150, ft.AnimationCurve.EASE_OUT),
+                content=ft.Column(
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=14,
+                    controls=[
+                        ft.Container(
+                            width=64,
+                            height=64,
+                            border_radius=32,
+                            bgcolor=tokens["primary_container"],
+                            alignment=ft.Alignment.CENTER,
+                            content=ft.Icon(ft.Icons.ADD_A_PHOTO_ROUNDED, size=32, color=tokens["primary"]),
+                        ),
+                        ft.Column(
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                            spacing=4,
+                            controls=[
+                                ft.Text(
+                                    "Загрузить фото для ИИ-распознавания" if lang == "ru" else "Загрузіць фота для ІІ-распазнавання",
+                                    font_family=Fonts.SERIF,
+                                    size=18,
+                                    weight=ft.FontWeight.W_600,
+                                    color=tokens["text_primary"],
+                                    text_align=ft.TextAlign.CENTER,
+                                ),
+                                ft.Text(
+                                    "Выберите снимок из галереи, сделайте фото камерой или нажмите Ctrl+V" if lang == "ru" else "Абярыце здымак з галерэі, зрабіце фота ці націсніце Ctrl+V",
+                                    size=13,
+                                    color=tokens["text_secondary"],
+                                    text_align=ft.TextAlign.CENTER,
+                                ),
+                            ],
+                        ),
+                        ft.Row(
+                            wrap=True,
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            spacing=10,
+                            run_spacing=10,
+                            controls=[
+                                ft.FilledButton(
+                                    content=ft.Text("Выбрать файл / Галерея" if lang == "ru" else "Выбраць файл / Галерэя", weight=ft.FontWeight.W_600),
+                                    icon=ft.Icons.PHOTO_LIBRARY,
+                                    style=ft.ButtonStyle(
+                                        bgcolor=tokens["primary"],
+                                        color=tokens["on_primary"],
+                                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
                                     ),
-                                    ft.Text(
-                                        "Выберите снимок из галереи, сделайте фото камерой или нажмите Ctrl+V" if lang == "ru" else "Абярыце здымак з галерэі, зрабіце фота ці націсніце Ctrl+V",
-                                        size=12,
-                                        color=ft.Colors.ON_SURFACE_VARIANT,
-                                        text_align=ft.TextAlign.CENTER
-                                    )
-                                ]
-                            ),
-                            ft.Row(
-                                wrap=True,
-                                alignment=ft.MainAxisAlignment.CENTER,
-                                spacing=10,
-                                run_spacing=10,
-                                controls=[
-                                    ft.FilledButton(
-                                        content=ft.Text("Выбрать файл / Галерея" if lang == "ru" else "Выбраць файл / Галерэя"),
-                                        icon=ft.Icons.PHOTO_LIBRARY,
-                                        style=ft.ButtonStyle(bgcolor=AppColors.PRIMARY, color=ft.Colors.WHITE),
-                                        on_click=self._open_file_dialog
+                                    on_click=self._open_file_dialog,
+                                ),
+                                ft.OutlinedButton(
+                                    content=ft.Text("Сделать снимок (Камера)" if lang == "ru" else "Зрабіць здымак (Камера)"),
+                                    icon=ft.Icons.PHOTO_CAMERA,
+                                    style=ft.ButtonStyle(
+                                        color=tokens["primary"],
+                                        side=ft.BorderSide(1, tokens["border_subtle"]),
+                                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
                                     ),
-                                    ft.OutlinedButton(
-                                        content=ft.Text("Сделать снимок (Камера)" if lang == "ru" else "Зрабіць здымак (Камера)"),
-                                        icon=ft.Icons.PHOTO_CAMERA,
-                                        on_click=self._open_camera_capture
+                                    on_click=self._open_camera_capture,
+                                ),
+                                ft.FilledTonalButton(
+                                    content=ft.Text("Вставить из буфера (Ctrl+V)" if lang == "ru" else "Уставіць з буфера (Ctrl+V)"),
+                                    icon=ft.Icons.CONTENT_PASTE,
+                                    style=ft.ButtonStyle(
+                                        shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
                                     ),
-                                    ft.FilledTonalButton(
-                                        content=ft.Text("Вставить из буфера (Ctrl+V)" if lang == "ru" else "Уставіць з буфера (Ctrl+V)"),
-                                        icon=ft.Icons.CONTENT_PASTE,
-                                        on_click=self._paste_from_clipboard
-                                    )
-                                ]
-                            )
-                        ]
-                    )
-                )
+                                    on_click=self._paste_from_clipboard,
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
             )
+
+            def _on_upload_hover(e: ft.HoverEvent):
+                hovered = (e.data == "true")
+                upload_box.border = ft.Border.all(1.5, tokens["primary"] if hovered else tokens["border_subtle"])
+                upload_box.bgcolor = ft.Colors.with_opacity(0.06, tokens["primary"]) if hovered else tokens["surface_card"]
+                try:
+                    upload_box.update()
+                except RuntimeError:
+                    pass
+
+            upload_box.on_hover = _on_upload_hover
+            upload_card = upload_box
 
         result_container = ft.Container()
         if self.scanner_result:
@@ -814,9 +885,11 @@ class AIScannerView(ft.Container):
         self.update()
 
     def _build_chat_tab(self, lang: str) -> ft.Control:
+        tokens = self._tokens()
+        is_dark = tokens["is_dark"]
         chat_list = ft.ListView(
             expand=True,
-            spacing=10,
+            spacing=12,
             controls=[]
         )
 
@@ -828,32 +901,84 @@ class AIScannerView(ft.Container):
 
         for msg in self.chat_messages:
             is_user = (msg["role"] == "user")
-            chat_list.controls.append(
-                ft.Row(
-                    alignment=ft.MainAxisAlignment.END if is_user else ft.MainAxisAlignment.START,
-                    controls=[
-                        ft.Container(
-                            padding=12,
-                            border_radius=14,
-                            bgcolor=AppColors.PRIMARY if is_user else ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                            max_width=480,
-                            content=ft.Column(
-                                spacing=4,
-                                controls=[
-                                    ft.Text("Вы" if is_user else ("Гид-натуралист" if lang == "ru" else "Гід-натураліст"), size=11, color=ft.Colors.WHITE_70 if is_user else ft.Colors.ON_SURFACE_VARIANT, weight=ft.FontWeight.BOLD),
-                                    ft.Markdown(msg["text"], selectable=True)
-                                ]
-                            )
-                        )
-                    ]
-                )
+            bubble_radius = ft.BorderRadius.only(
+                top_left=16,
+                top_right=16,
+                bottom_left=16 if is_user else 4,
+                bottom_right=4 if is_user else 16,
             )
+            bubble = ft.Container(
+                padding=14,
+                border_radius=bubble_radius,
+                bgcolor=tokens["primary_container"] if is_user else tokens["surface_card"],
+                border=None if is_user else get_card_border(is_dark),
+                max_width=520,
+                content=ft.Column(
+                    spacing=4,
+                    controls=[
+                        ft.Text(
+                            "Вы" if is_user else ("Гид-натуралист" if lang == "ru" else "Гід-натураліст"),
+                            size=11,
+                            color=tokens["primary"] if is_user else tokens["accent_slate"],
+                            weight=ft.FontWeight.W_600,
+                        ),
+                        ft.Markdown(msg["text"], selectable=True),
+                    ],
+                ),
+            )
+
+            if is_user:
+                chat_list.controls.append(
+                    ft.Row(alignment=ft.MainAxisAlignment.END, controls=[bubble])
+                )
+            else:
+                avatar = ft.Container(
+                    width=32,
+                    height=32,
+                    border_radius=16,
+                    bgcolor=tokens["accent_slate"],
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Icon(ft.Icons.ECO, size=16, color=ft.Colors.WHITE),
+                )
+                chat_list.controls.append(
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.START,
+                        vertical_alignment=ft.CrossAxisAlignment.END,
+                        spacing=8,
+                        controls=[avatar, bubble],
+                    )
+                )
 
         chat_input = ft.TextField(
             hint_text="Спросите о любом виде, штрафах или заповедниках..." if lang == "ru" else "Спытайце пра любы від, штрафы ці запаведнікі...",
-            border_radius=12,
+            border_radius=Radius.INPUT,
+            filled=True,
+            fill_color=tokens["surface_card"],
+            border_color=tokens["border_subtle"],
+            focused_border_color=tokens["primary"],
             expand=True,
             on_submit=lambda e: self._send_chat_message(chat_input.value, chat_input, lang)
+        )
+
+        # Поле ввода закреплено на surface_elevated с тенью
+        input_bar = ft.Container(
+            padding=12,
+            border_radius=Radius.PANEL,
+            bgcolor=tokens["surface_elevated"],
+            border=get_card_border(is_dark),
+            shadow=get_elevated_shadow(is_dark),
+            content=ft.Row(
+                spacing=8,
+                controls=[
+                    chat_input,
+                    ft.IconButton(
+                        icon=ft.Icons.SEND,
+                        bgcolor=tokens["primary"],
+                        icon_color=tokens["on_primary"],
+                        on_click=lambda e: self._send_chat_message(chat_input.value, chat_input, lang)
+                    )
+                ]
+            ),
         )
 
         return ft.Column(
@@ -861,18 +986,7 @@ class AIScannerView(ft.Container):
             spacing=12,
             controls=[
                 ft.Container(expand=True, content=chat_list),
-                ft.Row(
-                    spacing=8,
-                    controls=[
-                        chat_input,
-                        ft.IconButton(
-                            icon=ft.Icons.SEND,
-                            bgcolor=AppColors.PRIMARY,
-                            icon_color=ft.Colors.WHITE,
-                            on_click=lambda e: self._send_chat_message(chat_input.value, chat_input, lang)
-                        )
-                    ]
-                )
+                input_bar,
             ]
         )
 
@@ -885,4 +999,4 @@ class AIScannerView(ft.Container):
         ans = ai_service.ask_naturalist(q, lang)
         self.chat_messages.append({"role": "assistant", "text": ans})
         self._build_ui()
-        self.update()
+        self._safe_update()

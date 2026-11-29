@@ -197,40 +197,40 @@ class CatalogView(ft.Container):
             controls=kingdom_pills
         )
 
-        # 3. Фильтр категорий охраны (официальные цвета Красной книги Беларуси)
+        # 3. Фильтр категорий охраны (квадратная метка цвета + полное название)
         cat_items = [
             (None, "Все категории" if lang == "ru" else "Усе катэгорыі", None, None),
-            ("I", "I • CR (119)", tokens["cat_i"], "I (CR) — На грани исчезновения" if lang == "ru" else "I (CR) — На мяжы знікнення"),
-            ("II", "II • EN (151)", tokens["cat_ii"], "II (EN) — Исчезающие виды" if lang == "ru" else "II (EN) — Знікаючыя віды"),
-            ("III", "III • VU (152)", tokens["cat_iii"], "III (VU) — Уязвимые виды" if lang == "ru" else "III (VU) — Уразлівыя віды"),
-            ("IV", "IV • NT (93)", tokens["cat_iv"], "IV (NT) — Требующие контроля" if lang == "ru" else "IV (NT) — Патрабуюць кантролю"),
+            ("I", "На грани исчезновения (119)" if lang == "ru" else "На мяжы знікнення (119)", tokens["cat_i"], "I (CR)"),
+            ("II", "Исчезающие (151)" if lang == "ru" else "Знікаючыя (151)", tokens["cat_ii"], "II (EN)"),
+            ("III", "Уязвимые (152)" if lang == "ru" else "Уразлівыя (152)", tokens["cat_iii"], "III (VU)"),
+            ("IV", "Требуют контроля (93)" if lang == "ru" else "Патрабуюць кантролю (93)", tokens["cat_iv"], "IV (NT)"),
         ]
         cat_pills = []
         for c_id, c_label, c_color, c_tooltip in cat_items:
             is_sel = (self.selected_category == c_id)
             cat_pills.append(
                 ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
                     border_radius=Radius.CHIP,
                     tooltip=c_tooltip,
                     bgcolor=c_color if (is_sel and c_color) else (tokens["primary"] if (is_sel and not c_color) else tokens["surface_card"]),
                     border=ft.Border.all(
-                        1.5 if is_sel else 1,
+                        1,
                         (c_color or tokens["primary"]) if is_sel else tokens["border_subtle"]
                     ),
-                    animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+                    animate=ft.Animation(150, ft.AnimationCurve.EASE_OUT),
                     ink=True,
                     on_click=lambda e, c=c_id: self._select_category(c),
                     content=ft.Row(
                         tight=True,
                         spacing=6,
                         controls=[
-                            *( [ft.Container(width=7, height=7, border_radius=4, bgcolor=ft.Colors.WHITE if is_sel else c_color)] if c_color else [] ),
+                            *( [ft.Container(width=8, height=8, border_radius=2, bgcolor=ft.Colors.WHITE if is_sel else c_color)] if c_color else [] ),
                             ft.Text(
                                 c_label,
                                 size=12,
-                                weight=ft.FontWeight.BOLD if is_sel else ft.FontWeight.W_500,
-                                color=(tokens["on_primary"] if not c_color else ft.Colors.WHITE) if is_sel else (c_color if c_color else tokens["text_primary"])
+                                weight=ft.FontWeight.W_600 if is_sel else ft.FontWeight.W_500,
+                                color=(tokens["on_primary"] if not c_color else ft.Colors.WHITE) if is_sel else tokens["text_primary"]
                             )
                         ]
                     )
@@ -557,7 +557,7 @@ class CatalogView(ft.Container):
             run_spacing=18
         )
 
-        self.count_text = ft.Text("", size=12, weight=ft.FontWeight.W_600, color=tokens["primary"])
+        self.count_text = ft.Text("", size=12, weight=ft.FontWeight.W_500, color=tokens["text_secondary"])
 
         self._refresh_species_list()
 
@@ -582,12 +582,7 @@ class CatalogView(ft.Container):
                             weight=ft.FontWeight.BOLD,
                             color=tokens["text_primary"]
                         ),
-                        ft.Container(
-                            padding=ft.Padding.symmetric(horizontal=12, vertical=5),
-                            border_radius=Radius.CHIP,
-                            bgcolor=tokens["primary_container"],
-                            content=self.count_text
-                        )
+                        self.count_text
                     ]
                 ),
                 self.grid_container,
@@ -810,125 +805,121 @@ class CatalogView(ft.Container):
         title = sp["name_be"] if lang == "be" else sp["name_ru"]
 
         if sp["kingdom"] == "animals":
-            k_icon_ctrl = ft.Icon(ft.Icons.PETS, size=14, color=ft.Colors.WHITE)
+            k_icon_ctrl = ft.Icon(ft.Icons.PETS, size=14, color=tokens["text_secondary"])
         elif sp["kingdom"] == "plants":
-            k_icon_ctrl = ft.Icon(ft.Icons.ECO, size=14, color=ft.Colors.WHITE)
+            k_icon_ctrl = ft.Icon(ft.Icons.ECO, size=14, color=tokens["text_secondary"])
         else:
-            k_icon_ctrl = ft.Icon(ft.Icons.FOREST, size=14, color=ft.Colors.WHITE)
+            k_icon_ctrl = ft.Icon(ft.Icons.FOREST, size=14, color=tokens["text_secondary"])
 
+        # Карточка как гербарная этикетка: плоская, surface_card + 1px border_subtle, радиус 12
         card = ft.Container(
             col={"sm": 12, "md": 6, "lg": 4},
             border_radius=Radius.CARD,
             bgcolor=tokens["surface_card"],
             border=get_card_border(is_dark),
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
-            shadow=get_card_shadow(is_dark),
-            animate=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+            animate=ft.Animation(120, ft.AnimationCurve.EASE_OUT),
             ink=True,
             on_click=lambda e, sid=sp["id"]: self.on_select_species(sid),
             content=ft.Column(
                 spacing=0,
                 controls=[
-                    # Фото вида со scrim-градиентом снизу и бейджами
-                    ft.Stack(
-                        controls=[
-                            ft.Image(
-                                src=sp["image_url"],
-                                height=205,
-                                width=float("inf"),
-                                fit="cover",
-                                error_content=ft.Container(
-                                    height=205,
-                                    bgcolor=tokens["surface_card"],
-                                    alignment=ft.Alignment.CENTER,
-                                    content=ft.Column(
-                                        alignment=ft.MainAxisAlignment.CENTER,
-                                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                        spacing=8,
-                                        controls=[
-                                            ft.Container(
-                                                width=64,
-                                                height=64,
-                                                border_radius=Radius.CHIP,
-                                                bgcolor=ft.Colors.with_opacity(0.14, cat_color),
-                                                alignment=ft.Alignment.CENTER,
-                                                content=ft.Icon(ft.Icons.ECO, size=34, color=cat_color),
+                    # Поле 8px вокруг фото («лист гербария»)
+                    ft.Container(
+                        padding=ft.Padding.only(left=8, right=8, top=8, bottom=0),
+                        content=ft.Stack(
+                            controls=[
+                                ft.Container(
+                                    border_radius=Radius.PHOTO,
+                                    border=ft.Border.all(1, tokens["border_subtle"]),
+                                    clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                                    content=ft.Image(
+                                        src=sp["image_url"],
+                                        height=196,
+                                        width=float("inf"),
+                                        fit="cover",
+                                        error_content=ft.Container(
+                                            height=196,
+                                            bgcolor=ft.Colors.with_opacity(0.40, tokens["border_subtle"]),
+                                            alignment=ft.Alignment.CENTER,
+                                            content=ft.Column(
+                                                alignment=ft.MainAxisAlignment.CENTER,
+                                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                                spacing=6,
+                                                controls=[
+                                                    ft.Icon(
+                                                        ft.Icons.ECO,
+                                                        size=36,
+                                                        color=ft.Colors.with_opacity(0.40, cat_color),
+                                                    ),
+                                                    ft.Text(
+                                                        "Фото нет" if lang == "ru" else "Фота няма",
+                                                        size=12,
+                                                        color=tokens["text_secondary"],
+                                                    ),
+                                                ],
                                             ),
+                                        ),
+                                    ),
+                                ),
+                                # Бейдж-закладка категории в левом верхнем углу (0 сверху, 6 снизу)
+                                ft.Container(
+                                    top=0,
+                                    left=10,
+                                    padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+                                    border_radius=ft.BorderRadius.only(
+                                        top_left=0,
+                                        top_right=0,
+                                        bottom_left=6,
+                                        bottom_right=6,
+                                    ),
+                                    bgcolor=cat_color,
+                                    content=ft.Text(
+                                        sp["category"],
+                                        size=12,
+                                        color=ft.Colors.WHITE,
+                                        weight=ft.FontWeight.BOLD,
+                                    ),
+                                ),
+                                # Небольшой значок царства 20px без чёрного круга
+                                ft.Container(
+                                    top=8,
+                                    right=8,
+                                    width=22,
+                                    height=22,
+                                    border_radius=Radius.CHIP,
+                                    bgcolor=ft.Colors.with_opacity(0.85, tokens["surface_card"]),
+                                    alignment=ft.Alignment.CENTER,
+                                    content=k_icon_ctrl,
+                                ),
+                                # Индикатор аудио на подложке
+                                ft.Container(
+                                    bottom=8,
+                                    right=8,
+                                    visible=bool(sp.get("sound_url")),
+                                    padding=ft.Padding.symmetric(horizontal=7, vertical=3),
+                                    border_radius=Radius.CHIP,
+                                    bgcolor=ft.Colors.with_opacity(0.88, tokens["surface_card"]),
+                                    content=ft.Row(
+                                        tight=True,
+                                        spacing=4,
+                                        controls=[
+                                            ft.Icon(ft.Icons.VOLUME_UP, size=13, color=tokens["accent_slate"]),
                                             ft.Text(
-                                                title,
-                                                size=12,
-                                                color=tokens["text_secondary"],
-                                                weight=ft.FontWeight.W_600,
-                                                text_align=ft.TextAlign.CENTER,
+                                                "Аудио" if lang == "ru" else "Аўдыя",
+                                                size=11,
+                                                color=tokens["text_primary"],
+                                                weight=ft.FontWeight.W_500,
                                             ),
                                         ],
                                     ),
                                 ),
-                            ),
-                            # Градиентное затемнение снизу фото
-                            ft.Container(
-                                bottom=0,
-                                left=0,
-                                right=0,
-                                height=82,
-                                gradient=ft.LinearGradient(
-                                    begin=ft.Alignment.TOP_CENTER,
-                                    end=ft.Alignment.BOTTOM_CENTER,
-                                    colors=[
-                                        ft.Colors.TRANSPARENT,
-                                        ft.Colors.with_opacity(0.38, "#000000"),
-                                    ],
-                                ),
-                            ),
-                            # Бейдж категории охраны поверх градиента
-                            ft.Container(
-                                bottom=10,
-                                left=12,
-                                padding=ft.Padding.symmetric(horizontal=10, vertical=4),
-                                border_radius=Radius.BADGE,
-                                bgcolor=ft.Colors.with_opacity(0.92, cat_color),
-                                content=ft.Row(
-                                    tight=True,
-                                    spacing=4,
-                                    controls=[
-                                        ft.Icon(ft.Icons.SHIELD, size=13, color=ft.Colors.WHITE),
-                                        ft.Text(f"Кат. {sp['category']}", size=11, color=ft.Colors.WHITE, weight=ft.FontWeight.BOLD),
-                                    ],
-                                ),
-                            ),
-                            # Бейдж царства (полупрозрачный тёмный)
-                            ft.Container(
-                                top=10,
-                                right=10,
-                                width=32,
-                                height=32,
-                                border_radius=Radius.CHIP,
-                                bgcolor=ft.Colors.with_opacity(0.42, "#000000"),
-                                alignment=ft.Alignment.CENTER,
-                                content=k_icon_ctrl,
-                            ),
-                            # Индикатор наличия звука
-                            ft.Container(
-                                bottom=10,
-                                right=12,
-                                visible=bool(sp.get("sound_url")),
-                                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                                border_radius=Radius.CHIP,
-                                bgcolor=ft.Colors.with_opacity(0.48, "#000000"),
-                                content=ft.Row(
-                                    tight=True,
-                                    spacing=4,
-                                    controls=[
-                                        ft.Icon(ft.Icons.VOLUME_UP, size=13, color=ft.Colors.WHITE),
-                                        ft.Text("Аудио" if lang == "ru" else "Аўдыя", size=10, color=ft.Colors.WHITE, weight=ft.FontWeight.BOLD),
-                                    ],
-                                ),
-                            ),
-                        ]
+                            ]
+                        ),
                     ),
-                    # Описание карточки фиксированной ритмичной высоты
+                    # Описание карточки (фиксированная высота названия и латыни)
                     ft.Container(
-                        padding=18,
+                        padding=16,
                         content=ft.Column(
                             spacing=6,
                             horizontal_alignment=ft.CrossAxisAlignment.START,
@@ -945,7 +936,7 @@ class CatalogView(ft.Container):
                                 ft.Text(
                                     sp["name_lat"],
                                     font_family=Fonts.SERIF,
-                                    size=13,
+                                    size=14,
                                     italic=True,
                                     color=tokens["text_secondary"],
                                     max_lines=1,
@@ -974,15 +965,15 @@ class CatalogView(ft.Container):
                                                     f"{len(sp['distribution_rb'])} обл." if lang == "ru" else f"{len(sp['distribution_rb'])} вобл.",
                                                     size=12,
                                                     weight=ft.FontWeight.W_500,
-                                                    color=tokens["primary"],
+                                                    color=tokens["text_secondary"],
                                                 ),
                                             ],
                                         ),
                                         ft.Text(
-                                            "Паспорт вида →" if lang == "ru" else "Пашпарт віду →",
+                                            "Паспорт вида" if lang == "ru" else "Пашпарт віду",
                                             size=12,
                                             weight=ft.FontWeight.W_600,
-                                            color=tokens["accent_slate"],
+                                            color=tokens["primary"],
                                         ),
                                     ],
                                 ),
@@ -995,8 +986,7 @@ class CatalogView(ft.Container):
 
         def _on_hover(e: ft.HoverEvent):
             hovered = (e.data == "true")
-            card.shadow = get_card_shadow(is_dark, hovered=hovered)
-            card.border = get_card_border(is_dark, hovered=hovered, accent_color=cat_color)
+            card.border = get_card_border(is_dark, hovered=hovered)
             try:
                 card.update()
             except RuntimeError:

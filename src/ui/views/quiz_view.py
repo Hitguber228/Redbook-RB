@@ -111,10 +111,10 @@ class QuizView(ft.Container):
         accent: str,
     ) -> ft.Container:
         return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=16, vertical=10),
+            padding=ft.Padding.symmetric(horizontal=14, vertical=9),
             border_radius=Radius.BUTTON,
-            bgcolor=ft.Colors.with_opacity(0.14, accent),
-            animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+            bgcolor=ft.Colors.with_opacity(0.12, accent),
+            animate=ft.Animation(150, ft.AnimationCurve.EASE_OUT),
             ink=True,
             on_click=on_click,
             content=ft.Row(
@@ -222,23 +222,21 @@ class QuizView(ft.Container):
             ),
         )
 
-        # Баннер «Большой эко-турнир» с градиентом primary_container -> surface_card
+        # Баннер «Большой эко-турнир»: сплошной primary (в Dark primary_container), без градиента и мяты
         tournament_cat = next((c for c in categories if c["id"] == "tournament"), None)
         thematic_cats = [c for c in categories if c["id"] != "tournament"]
 
         featured_card = ft.Container()
         if tournament_cat:
+            banner_bg = tokens["primary_container"] if is_dark else tokens["primary"]
+            banner_fg = tokens["text_primary"] if is_dark else tokens["on_primary"]
+            banner_sub = tokens["text_secondary"] if is_dark else ft.Colors.with_opacity(0.85, tokens["on_primary"])
+
             featured_card = ft.Container(
                 padding=ft.Padding.symmetric(horizontal=24, vertical=20),
                 border_radius=Radius.BANNER,
-                gradient=ft.LinearGradient(
-                    begin=ft.Alignment.TOP_LEFT,
-                    end=ft.Alignment.BOTTOM_RIGHT,
-                    colors=[tokens["primary_container"], tokens["surface_card"]],
-                ),
-                border=ft.Border.all(1, tokens["border_subtle"]),
-                shadow=get_card_shadow(is_dark),
-                animate=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+                bgcolor=banner_bg,
+                border=ft.Border.all(1, tokens["border_subtle"]) if is_dark else None,
                 ink=True,
                 on_click=lambda e, cid=tournament_cat["id"]: self._start_category(cid),
                 content=ft.ResponsiveRow(
@@ -253,15 +251,14 @@ class QuizView(ft.Container):
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
                                     ft.Container(
-                                        width=54,
-                                        height=54,
-                                        border_radius=Radius.CHIP,
-                                        bgcolor=ft.Colors.with_opacity(0.18, tokens["accent_amber"]),
-                                        border=ft.Border.all(1.5, tokens["accent_amber"]),
+                                        width=52,
+                                        height=52,
+                                        border_radius=26,
+                                        bgcolor=tokens["accent_amber"],
                                         alignment=ft.Alignment.CENTER,
                                         content=ft.Icon(
                                             ft.Icons.MILITARY_TECH,
-                                            color=tokens["accent_amber"],
+                                            color=tokens["text_primary"] if not is_dark else "#0A1A13",
                                             size=28,
                                         ),
                                     ),
@@ -277,19 +274,19 @@ class QuizView(ft.Container):
                                                     ft.Text(
                                                         tournament_cat["title"],
                                                         font_family=Fonts.SERIF,
-                                                        size=19,
+                                                        size=20,
                                                         weight=ft.FontWeight.BOLD,
-                                                        color=tokens["text_primary"],
+                                                        color=banner_fg,
                                                     ),
                                                     ft.Container(
-                                                        padding=ft.Padding.symmetric(horizontal=10, vertical=3),
+                                                        padding=ft.Padding.symmetric(horizontal=8, vertical=2),
                                                         border_radius=Radius.CHIP,
-                                                        bgcolor=tokens["surface_elevated"],
+                                                        bgcolor=ft.Colors.with_opacity(0.16, banner_fg),
                                                         content=ft.Text(
                                                             tournament_cat["badge"],
                                                             size=11,
                                                             weight=ft.FontWeight.W_600,
-                                                            color=tokens["primary"],
+                                                            color=banner_fg,
                                                         ),
                                                     ),
                                                 ],
@@ -297,7 +294,7 @@ class QuizView(ft.Container):
                                             ft.Text(
                                                 tournament_cat["description"],
                                                 size=13,
-                                                color=tokens["text_secondary"],
+                                                color=banner_sub,
                                             ),
                                         ],
                                     ),
@@ -307,12 +304,19 @@ class QuizView(ft.Container):
                         ft.Container(
                             col={"xs": 12, "md": 4},
                             alignment=ft.Alignment.CENTER_LEFT,
-                            content=self._primary_button(
-                                "Начать турнир" if is_ru else "Пачаць турнір",
-                                ft.Icons.PLAY_ARROW,
+                            content=ft.FilledButton(
+                                content=ft.Text(
+                                    "Начать турнир" if is_ru else "Пачаць турнір",
+                                    weight=ft.FontWeight.W_600,
+                                ),
+                                icon=ft.Icons.PLAY_ARROW,
+                                style=ft.ButtonStyle(
+                                    bgcolor=tokens["surface_card"],
+                                    color=tokens["primary"],
+                                    padding=ft.Padding.symmetric(horizontal=20, vertical=13),
+                                    shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
+                                ),
                                 on_click=lambda e, cid=tournament_cat["id"]: self._start_category(cid),
-                                tokens=tokens,
-                                padding=ft.Padding.symmetric(horizontal=22, vertical=13),
                             ),
                         ),
                     ],
@@ -354,87 +358,90 @@ class QuizView(ft.Container):
         accent = self._category_accent(cat["id"], tokens)
         material_icon = CATEGORY_ICONS.get(cat.get("icon", "HELP_OUTLINE"), ft.Icons.HELP_OUTLINE)
 
+        # Нейтральная плоская карточка с полосой 3px слева и иконкой в круге акцента 12%
         card_container = ft.Container(
-            padding=20,
+            border_radius=Radius.CARD,
             bgcolor=tokens["surface_card"],
             border=get_card_border(is_dark),
-            border_radius=Radius.CARD,
-            shadow=get_card_shadow(is_dark),
-            animate=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+            clip_behavior=ft.ClipBehavior.HARD_EDGE,
+            animate=ft.Animation(120, ft.AnimationCurve.EASE_OUT),
             ink=True,
             on_click=lambda e, cid=cat["id"]: self._start_category(cid),
-            content=ft.Column(
-                spacing=12,
-                controls=[
-                    ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            ft.Container(
-                                width=44,
-                                height=44,
-                                border_radius=12,
-                                bgcolor=ft.Colors.with_opacity(0.14, accent),
-                                alignment=ft.Alignment.CENTER,
-                                content=ft.Icon(material_icon, color=accent, size=22),
-                            ),
-                            ft.Container(
-                                padding=ft.Padding.symmetric(horizontal=10, vertical=4),
-                                border_radius=Radius.CHIP,
-                                bgcolor=ft.Colors.with_opacity(0.14, accent),
-                                content=ft.Text(
-                                    cat["badge"],
-                                    size=11,
-                                    weight=ft.FontWeight.W_600,
-                                    color=accent,
+            content=ft.Container(
+                padding=18,
+                border=ft.Border.only(left=ft.BorderSide(3, accent)),
+                content=ft.Column(
+                    spacing=12,
+                    controls=[
+                        ft.Row(
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                ft.Container(
+                                    width=44,
+                                    height=44,
+                                    border_radius=22,
+                                    bgcolor=ft.Colors.with_opacity(0.12, accent),
+                                    alignment=ft.Alignment.CENTER,
+                                    content=ft.Icon(material_icon, color=accent, size=22),
                                 ),
-                            ),
-                        ],
-                    ),
-                    ft.Column(
-                        spacing=3,
-                        controls=[
-                            ft.Text(
-                                cat["title"],
-                                font_family=Fonts.SERIF,
-                                size=17,
-                                weight=ft.FontWeight.BOLD,
-                                color=tokens["text_primary"],
-                                max_lines=1,
+                                ft.Container(
+                                    padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                                    border_radius=Radius.CHIP,
+                                    bgcolor=ft.Colors.with_opacity(0.12, accent),
+                                    content=ft.Text(
+                                        cat["badge"],
+                                        size=11,
+                                        weight=ft.FontWeight.W_600,
+                                        color=tokens["text_primary"] if accent == tokens["accent_amber"] else accent,
+                                    ),
+                                ),
+                            ],
+                        ),
+                        ft.Column(
+                            spacing=3,
+                            controls=[
+                                ft.Text(
+                                    cat["title"],
+                                    font_family=Fonts.SERIF,
+                                    size=18,
+                                    weight=ft.FontWeight.W_600,
+                                    color=tokens["text_primary"],
+                                    max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                                ft.Text(
+                                    cat["subtitle"],
+                                    size=12,
+                                    weight=ft.FontWeight.W_500,
+                                    color=tokens["text_secondary"],
+                                ),
+                            ],
+                        ),
+                        ft.Container(
+                            height=52,
+                            content=ft.Text(
+                                cat["description"],
+                                size=13,
+                                color=tokens["text_secondary"],
+                                max_lines=3,
                                 overflow=ft.TextOverflow.ELLIPSIS,
                             ),
-                            ft.Text(
-                                cat["subtitle"],
-                                size=12,
-                                weight=ft.FontWeight.W_600,
-                                color=accent,
-                            ),
-                        ],
-                    ),
-                    ft.Container(
-                        height=54,
-                        content=ft.Text(
-                            cat["description"],
-                            size=13,
-                            color=tokens["text_secondary"],
-                            max_lines=3,
-                            overflow=ft.TextOverflow.ELLIPSIS,
                         ),
-                    ),
-                    self._tonal_button(
-                        "Начать тест" if is_ru else "Пачаць тэст",
-                        ft.Icons.PLAY_ARROW,
-                        on_click=lambda e, cid=cat["id"]: self._start_category(cid),
-                        accent=accent,
-                    ),
-                ],
+                        self._tonal_button(
+                            "Начать тест" if is_ru else "Пачаць тэст",
+                            ft.Icons.PLAY_ARROW,
+                            on_click=lambda e, cid=cat["id"]: self._start_category(cid),
+                            accent=accent,
+                        ),
+                    ],
+                ),
             ),
         )
 
         def _on_hover(e: ft.HoverEvent):
             hovered = (e.data == "true")
-            card_container.shadow = get_card_shadow(is_dark, hovered=hovered)
-            card_container.border = get_card_border(is_dark, hovered=hovered, accent_color=accent)
+            card_container.border = get_card_border(is_dark, hovered=hovered)
             try:
                 card_container.update()
             except RuntimeError:
@@ -657,7 +664,7 @@ class QuizView(ft.Container):
             question_media_controls.append(
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                    border_radius=Radius.BADGE,
+                    border_radius=Radius.CHIP,
                     bgcolor=ft.Colors.with_opacity(0.14, tokens["accent_voice"]),
                     content=ft.Row(
                         spacing=8,
@@ -698,33 +705,37 @@ class QuizView(ft.Container):
             )
             question_media_controls.append(
                 ft.Container(
-                    height=240,
-                    width=float("inf"),
+                    padding=8,
                     border_radius=Radius.CARD,
-                    clip_behavior=ft.ClipBehavior.HARD_EDGE,
                     bgcolor=tokens["bg_canvas"],
                     border=ft.Border.all(1, tokens["border_subtle"]),
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Image(
-                        src=media_src,
-                        height=240,
+                    content=ft.Container(
+                        height=230,
                         width=float("inf"),
-                        fit="contain",
-                        error_content=ft.Container(
-                            height=240,
-                            alignment=ft.Alignment.CENTER,
-                            content=ft.Column(
-                                alignment=ft.MainAxisAlignment.CENTER,
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                spacing=6,
-                                controls=[
-                                    ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED, size=36, color=tokens["text_secondary"]),
-                                    ft.Text(
-                                        "Изображение временно недоступно" if is_ru else "Выява часова недаступная",
-                                        size=12,
-                                        color=tokens["text_secondary"],
-                                    ),
-                                ],
+                        border_radius=Radius.PHOTO,
+                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                        alignment=ft.Alignment.CENTER,
+                        content=ft.Image(
+                            src=media_src,
+                            height=230,
+                            width=float("inf"),
+                            fit="contain",
+                            error_content=ft.Container(
+                                height=230,
+                                alignment=ft.Alignment.CENTER,
+                                content=ft.Column(
+                                    alignment=ft.MainAxisAlignment.CENTER,
+                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                    spacing=6,
+                                    controls=[
+                                        ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED, size=36, color=tokens["text_secondary"]),
+                                        ft.Text(
+                                            "Изображение временно недоступно" if is_ru else "Выява часова недаступная",
+                                            size=12,
+                                            color=tokens["text_secondary"],
+                                        ),
+                                    ],
+                                ),
                             ),
                         ),
                     ),
@@ -799,8 +810,9 @@ class QuizView(ft.Container):
 
             option_buttons.append(
                 ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=16, vertical=13),
-                    border_radius=Radius.INPUT,
+                    min_height=56,
+                    padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+                    border_radius=Radius.ANSWER,
                     bgcolor=btn_bg,
                     border=ft.Border.all(border_width, border_color),
                     animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
@@ -816,9 +828,9 @@ class QuizView(ft.Container):
                                 expand=True,
                                 controls=[
                                     ft.Container(
-                                        width=32,
-                                        height=32,
-                                        border_radius=16,
+                                        width=30,
+                                        height=30,
+                                        border_radius=Radius.CHIP,
                                         bgcolor=letter_bg,
                                         alignment=ft.Alignment.CENTER,
                                         content=ft.Text(
@@ -830,7 +842,7 @@ class QuizView(ft.Container):
                                     ),
                                     ft.Text(
                                         opt_text,
-                                        size=14,
+                                        size=15,
                                         weight=ft.FontWeight.W_500,
                                         color=text_color,
                                         expand=True,
@@ -929,11 +941,22 @@ class QuizView(ft.Container):
 
         return ft.Container(
             padding=16,
-            border_radius=Radius.INPUT,
+            border_radius=Radius.CARD,
             bgcolor=ft.Colors.with_opacity(0.10, slate_color),
-            border=ft.Border.all(1, ft.Colors.with_opacity(0.30, slate_color)),
+            border=ft.Border.only(left=ft.BorderSide(3, slate_color)),
             animate=ft.Animation(260, ft.AnimationCurve.EASE_OUT),
-            content=ft.Column(spacing=8, controls=exp_controls),
+            content=ft.Column(
+                spacing=8,
+                controls=[
+                    ft.Text(
+                        "Пояснение" if is_ru else "Тлумачэнне",
+                        size=12,
+                        weight=ft.FontWeight.W_600,
+                        color=slate_color,
+                    ),
+                    *exp_controls,
+                ],
+            ),
         )
 
     def _build_question_action_btn(self, total_q: int, is_ru: bool, tokens: Dict[str, Any]) -> ft.Control:
@@ -973,121 +996,146 @@ class QuizView(ft.Container):
             language=lang,
         )
 
-        # Бумажный сертификат с двойной рамкой (внешняя accent_amber 2px, внутренняя accent_earth 1px, зазор 6)
+        # Нижняя орнаментная кайма в духе белорусского рушника (12px, crimson на primary)
+        rushnyk_blocks = []
+        for idx_r in range(18):
+            rushnyk_blocks.append(
+                ft.Container(
+                    expand=True,
+                    height=12,
+                    bgcolor=tokens["accent_crimson"] if idx_r % 2 == 0 else tokens["primary"],
+                )
+            )
+
+        # Бумажный сертификат (#F5F2E8), двойная рамка (внешняя 2px primary, внутренняя 1px crimson, зазор 6)
         inner_diploma = ft.Container(
-            padding=28,
             bgcolor=tokens["cert_bg"],
-            border=ft.Border.all(1, tokens["accent_earth"]),
-            border_radius=18,
+            border=ft.Border.all(1, tokens["accent_crimson"]),
+            border_radius=10,
+            clip_behavior=ft.ClipBehavior.HARD_EDGE,
             content=ft.Column(
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=18,
+                spacing=0,
                 controls=[
                     ft.Container(
-                        width=64,
-                        height=64,
-                        border_radius=Radius.CHIP,
-                        bgcolor=ft.Colors.with_opacity(0.14, tokens["accent_crimson"]),
-                        alignment=ft.Alignment.CENTER,
-                        content=ft.Icon(ft.Icons.WORKSPACE_PREMIUM, size=36, color=tokens["accent_crimson"]),
-                    ),
-                    ft.Column(
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=4,
-                        controls=[
-                            ft.Text(
-                                "РЕСПУБЛИКА БЕЛАРУСЬ • НАЦИОНАЛЬНАЯ СИСТЕМА ОХРАНЫ ПРИРОДЫ" if is_ru else "РЭСПУБЛІКА БЕЛАРУСЬ • НАЦЫЯНАЛЬНАЯ СІСТЭМА АХОВЫ ПРЫРОДЫ",
-                                size=11,
-                                weight=ft.FontWeight.BOLD,
-                                color=tokens["text_secondary"],
-                                text_align=ft.TextAlign.CENTER,
-                            ),
-                            ft.Text(
-                                "СЕРТИФИКАТ ЗНАНИЙ" if is_ru else "СЕРТЫФІКАТ ВЕДАЎ",
-                                font_family=Fonts.SERIF,
-                                size=28,
-                                weight=ft.FontWeight.BOLD,
-                                color=tokens["primary"],
-                                text_align=ft.TextAlign.CENTER,
-                            ),
-                            ft.Text(
-                                "по результатам экологического тестирования Красной книги Беларуси" if is_ru else "па выніках экалагічнага тэсціравання Чырвонай кнігі Беларусі",
-                                size=13,
-                                color=tokens["text_secondary"],
-                                text_align=ft.TextAlign.CENTER,
-                            ),
-                        ],
-                    ),
-                    ft.Container(
-                        width=380,
-                        content=ft.TextField(
-                            label="ФИО исследователя / учащегося" if is_ru else "Прозвішча і імя даследчыка",
-                            hint_text="Учащийся" if is_ru else "Вучань",
-                            value=self.student_name,
-                            prefix_icon=ft.Icons.PERSON,
-                            border_radius=Radius.INPUT,
-                            filled=True,
-                            fill_color=tokens["surface_elevated"],
-                            border_color=tokens["border_subtle"],
-                            focused_border_color=tokens["primary"],
-                            text_size=15,
-                            on_change=self._update_student_name,
-                        ),
-                    ),
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=20, vertical=14),
-                        border_radius=Radius.INPUT,
-                        bgcolor=tokens["primary_container"],
-                        border=ft.Border.all(1, tokens["primary"]),
+                        padding=28,
                         content=ft.Column(
                             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                            spacing=4,
+                            spacing=18,
                             controls=[
-                                ft.Text(
-                                    cert["rank"],
-                                    font_family=Fonts.SERIF,
-                                    size=17,
-                                    weight=ft.FontWeight.BOLD,
-                                    color=tokens["primary"],
-                                    text_align=ft.TextAlign.CENTER,
+                                ft.Container(
+                                    width=64,
+                                    height=64,
+                                    border_radius=32,
+                                    bgcolor=ft.Colors.with_opacity(0.12, tokens["accent_crimson"]),
+                                    alignment=ft.Alignment.CENTER,
+                                    content=ft.Icon(ft.Icons.WORKSPACE_PREMIUM, size=36, color=tokens["accent_crimson"]),
                                 ),
-                                ft.Text(
-                                    cert["badge_title"],
-                                    size=12,
-                                    color=tokens["text_secondary"],
-                                    text_align=ft.TextAlign.CENTER,
+                                ft.Column(
+                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                    spacing=4,
+                                    controls=[
+                                        ft.Text(
+                                            "Республика Беларусь • Национальная система охраны природы" if is_ru else "Рэспубліка Беларусь • Нацыянальная сістэма аховы прыроды",
+                                            size=12,
+                                            weight=ft.FontWeight.W_500,
+                                            color=tokens["text_secondary"],
+                                            text_align=ft.TextAlign.CENTER,
+                                        ),
+                                        ft.Text(
+                                            "Сертификат знаний" if is_ru else "Сертыфікат ведаў",
+                                            font_family=Fonts.SERIF,
+                                            size=32,
+                                            weight=ft.FontWeight.BOLD,
+                                            color=tokens["primary"],
+                                            text_align=ft.TextAlign.CENTER,
+                                        ),
+                                        ft.Text(
+                                            "по результатам экологического тестирования Красной книги Беларуси" if is_ru else "па выніках экалагічнага тэсціравання Чырвонай кнігі Беларусі",
+                                            size=14,
+                                            color=tokens["text_secondary"],
+                                            text_align=ft.TextAlign.CENTER,
+                                        ),
+                                    ],
+                                ),
+                                ft.Container(
+                                    width=380,
+                                    content=ft.TextField(
+                                        label="ФИО исследователя / учащегося" if is_ru else "Прозвішча і імя даследчыка",
+                                        hint_text="Учащийся" if is_ru else "Вучань",
+                                        value=self.student_name,
+                                        prefix_icon=ft.Icons.PERSON,
+                                        border_radius=Radius.INPUT,
+                                        filled=True,
+                                        fill_color=tokens["surface_elevated"],
+                                        border_color=tokens["border_subtle"],
+                                        focused_border_color=tokens["primary"],
+                                        text_style=ft.TextStyle(
+                                            font_family=Fonts.SERIF,
+                                            italic=True,
+                                            size=20,
+                                            color=tokens["text_primary"],
+                                        ),
+                                        on_change=self._update_student_name,
+                                    ),
+                                ),
+                                ft.Container(
+                                    padding=ft.Padding.symmetric(horizontal=20, vertical=14),
+                                    border_radius=Radius.CARD,
+                                    bgcolor=tokens["primary_container"],
+                                    border=ft.Border.all(1, tokens["primary"]),
+                                    content=ft.Column(
+                                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                        spacing=4,
+                                        controls=[
+                                            ft.Text(
+                                                cert["rank"],
+                                                font_family=Fonts.SERIF,
+                                                size=18,
+                                                weight=ft.FontWeight.W_600,
+                                                color=tokens["primary"],
+                                                text_align=ft.TextAlign.CENTER,
+                                            ),
+                                            ft.Text(
+                                                cert["badge_title"],
+                                                size=12,
+                                                color=tokens["text_secondary"],
+                                                text_align=ft.TextAlign.CENTER,
+                                            ),
+                                        ],
+                                    ),
+                                ),
+                                ft.Row(
+                                    alignment=ft.MainAxisAlignment.CENTER,
+                                    spacing=14,
+                                    wrap=True,
+                                    controls=[
+                                        self._build_stat_tile(
+                                            ft.Icons.CHECK_CIRCLE_OUTLINE,
+                                            "Результат" if is_ru else "Вынік",
+                                            cert["score"],
+                                            tokens["primary"],
+                                            tokens,
+                                        ),
+                                        self._build_stat_tile(
+                                            ft.Icons.PERCENT,
+                                            "Точность" if is_ru else "Дакладнасць",
+                                            cert["percentage"],
+                                            tokens["accent_slate"],
+                                            tokens,
+                                        ),
+                                        self._build_stat_tile(
+                                            ft.Icons.BOLT,
+                                            "Макс. серия" if is_ru else "Макс. серыя",
+                                            f"{cert['streak']} подряд" if is_ru else f"{cert['streak']} запар",
+                                            tokens["accent_amber"],
+                                            tokens,
+                                        ),
+                                    ],
                                 ),
                             ],
                         ),
                     ),
-                    ft.Row(
-                        alignment=ft.MainAxisAlignment.CENTER,
-                        spacing=14,
-                        wrap=True,
-                        controls=[
-                            self._build_stat_tile(
-                                ft.Icons.CHECK_CIRCLE_OUTLINE,
-                                "Результат" if is_ru else "Вынік",
-                                cert["score"],
-                                tokens["primary"],
-                                tokens,
-                            ),
-                            self._build_stat_tile(
-                                ft.Icons.PERCENT,
-                                "Точность" if is_ru else "Дакладнасць",
-                                cert["percentage"],
-                                tokens["accent_slate"],
-                                tokens,
-                            ),
-                            self._build_stat_tile(
-                                ft.Icons.BOLT,
-                                "Макс. серия" if is_ru else "Макс. серыя",
-                                f"{cert['streak']} подряд" if is_ru else f"{cert['streak']} запар",
-                                tokens["accent_amber"],
-                                tokens,
-                            ),
-                        ],
-                    ),
+                    ft.Row(spacing=0, controls=rushnyk_blocks),
                 ],
             ),
         )
@@ -1095,9 +1143,8 @@ class QuizView(ft.Container):
         outer_diploma = ft.Container(
             padding=6,
             bgcolor=tokens["cert_bg"],
-            border=ft.Border.all(2, tokens["accent_amber"]),
-            border_radius=Radius.BANNER,
-            shadow=get_card_shadow(is_dark),
+            border=ft.Border.all(2, tokens["primary"]),
+            border_radius=Radius.CARD,
             content=inner_diploma,
         )
 
