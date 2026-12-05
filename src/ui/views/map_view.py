@@ -515,22 +515,6 @@ class MapView(ft.Container):
                                     height=280,
                                 ),
                             ),
-                            ft.Row(
-                                alignment=ft.MainAxisAlignment.CENTER,
-                                controls=[
-                                    ft.FilledButton(
-                                        icon=ft.Icons.MAP,
-                                        content=ft.Text("Открыть динамический ГИС-слой (Топография / Спутник)" if lang == "ru" else "Адкрыць дынамічны ГІС-слой (Тапаграфія / Спадарожнік)", weight=ft.FontWeight.W_600),
-                                        style=ft.ButtonStyle(
-                                            bgcolor=tokens["primary"],
-                                            color=tokens["on_primary"],
-                                            shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
-                                            padding=ft.Padding.symmetric(horizontal=18, vertical=12),
-                                        ),
-                                        on_click=lambda e: open_target("/map/index.html", self.page),
-                                    )
-                                ],
-                            ),
                         ],
                     ),
                 ),
