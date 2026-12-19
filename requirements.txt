@@ -1,5 +1,5 @@
-flet>=0.28.0
-pydantic>=2.10.0
-httpx>=0.28.0
+flet==1.1.2
+flet-webview==1.1.2
 pillow>=11.0.0
-
+numpy>=1.26.0
+onnxruntime>=1.18.0

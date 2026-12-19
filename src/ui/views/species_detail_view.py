@@ -8,55 +8,82 @@ from ...database.species_be_data import (
     TAXON_TRANSLATIONS,
 )
 from ...utils import open_target
+from ..base_view import BaseViewMixin
 from ..theme import (
     Fonts,
     Radius,
-    get_tokens,
-    get_card_shadow,
     get_card_border,
     get_category_color,
     get_category_style,
     get_category_label,
 )
 
-REGION_COLORS = {
-    "Брестская": ft.Colors.GREEN_700,
-    "Витебская": ft.Colors.BLUE_700,
-    "Гомельская": ft.Colors.AMBER_800,
-    "Гродненская": ft.Colors.TEAL_700,
-    "Минская": ft.Colors.PURPLE_700,
-    "Могилевская": ft.Colors.ORANGE_800,
-}
-
-class SpeciesDetailView(ft.Container):
+class SpeciesDetailView(BaseViewMixin, ft.Container):
     def __init__(
         self,
         species_id: str,
         on_back: Callable[[], None],
         get_language: Callable[[], str],
         is_dark_mode: Optional[Callable[[], bool]] = None,
+        back_label_ru: str = "Назад в каталог",
+        back_label_be: str = "Назад у каталог",
+        on_open_map: Optional[Callable[[str], None]] = None,
+        on_bookmark_changed: Optional[Callable[[str, bool], None]] = None,
+        initial_width: Optional[float] = None,
     ):
         super().__init__()
+        self._init_scroll_tracker()
         self.expand = True
         self.species_id = species_id
         self.on_back = on_back
         self.get_language = get_language
         self.is_dark_mode_fn = is_dark_mode
+        self.back_label_ru = back_label_ru
+        self.back_label_be = back_label_be
+        self.on_open_map = on_open_map
+        self.on_bookmark_changed = on_bookmark_changed
+        self._viewport_width = float(initial_width) if initial_width else None
+        self._bookmark_pill: Optional[ft.Container] = None
 
         self._build_ui()
 
-    def _is_dark(self) -> bool:
-        if self.is_dark_mode_fn:
-            return self.is_dark_mode_fn()
-        try:
-            if self.page:
-                return self.page.theme_mode == ft.ThemeMode.DARK
-        except RuntimeError:
-            pass
-        return False
+    def _render_bookmark_pill_state(self, is_bm: bool) -> None:
+        if self._bookmark_pill is None:
+            return
+        lang = self.get_language()
+        tokens = self._tokens()
+        self._bookmark_pill.bgcolor = tokens["primary_container"] if is_bm else tokens["surface_card"]
+        self._bookmark_pill.border = ft.Border.all(1, tokens["primary"] if is_bm else tokens["border_subtle"])
+        self._bookmark_pill.content = ft.Row(
+            tight=True,
+            spacing=6,
+            controls=[
+                ft.Icon(
+                    ft.Icons.BOOKMARK if is_bm else ft.Icons.BOOKMARK_BORDER,
+                    size=16,
+                    color=tokens["primary"],
+                ),
+                ft.Text(
+                    ("В избранном" if is_bm else "В избранное")
+                    if lang == "ru"
+                    else ("У абраным" if is_bm else "У абранае"),
+                    size=13,
+                    weight=ft.FontWeight.W_600,
+                    color=tokens["primary"] if is_bm else tokens["text_primary"],
+                ),
+            ],
+        )
 
-    def _tokens(self) -> Dict[str, Any]:
-        return get_tokens(self._is_dark())
+    def _toggle_bookmark(self, e=None):
+        new_state = db_manager.toggle_bookmark(self.species_id)
+        self._render_bookmark_pill_state(new_state)
+        if self._bookmark_pill is not None and self._get_page() is not None:
+            try:
+                self._bookmark_pill.update()
+            except RuntimeError:
+                pass
+        if self.on_bookmark_changed is not None:
+            self.on_bookmark_changed(self.species_id, new_state)
 
     def _build_ui(self):
         tokens = self._tokens()
@@ -97,14 +124,19 @@ class SpeciesDetailView(ft.Container):
         months_names_be = ["Сту", "Лют", "Сак", "Кра", "Май", "Чэр", "Ліп", "Жні", "Вер", "Кас", "Ліс", "Сне"]
         m_names = months_names_be if lang == "be" else months_names_ru
 
-        # Фенологическая полоса из 12 месяцев
+        is_mobile = self._is_mobile()
+        h_pad = self._page_h_padding(24)
+        c_pad = self._card_padding(20)
+        hero_img_h = 220 if is_mobile else 320
+
+        # Фенологическая полоса из 12 месяцев (2x6 на смартфонах <576px, 1x12 на планшетах и ПК)
         phenology_chips = []
         for i in range(1, 13):
             is_active = i in sp["phenology_months"]
             phenology_chips.append(
                 ft.Container(
-                    expand=True,
-                    height=38,
+                    col={"xs": 2, "sm": 1},
+                    height=36,
                     border_radius=Radius.CHIP,
                     bgcolor=tokens["primary"] if is_active else tokens["bg_canvas"],
                     border=ft.Border.all(1, tokens["primary"] if is_active else tokens["border_subtle"]),
@@ -112,54 +144,11 @@ class SpeciesDetailView(ft.Container):
                     content=ft.Text(
                         m_names[i - 1],
                         size=11,
+                        no_wrap=True,
                         weight=ft.FontWeight.BOLD if is_active else ft.FontWeight.NORMAL,
                         color=tokens["on_primary"] if is_active else tokens["text_secondary"],
                     ),
                 )
-            )
-
-        # Аудио плеер в тоне accent_slate
-        audio_section = ft.Container()
-        if sp.get("sound_url"):
-            audio_section = ft.Container(
-                padding=14,
-                border_radius=Radius.INPUT,
-                bgcolor=ft.Colors.with_opacity(0.12, tokens["accent_slate"]),
-                border=ft.Border.all(1, ft.Colors.with_opacity(0.30, tokens["accent_slate"])),
-                content=ft.Row(
-                    spacing=12,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    controls=[
-                        ft.Container(
-                            width=44,
-                            height=44,
-                            border_radius=Radius.CHIP,
-                            bgcolor=tokens["accent_slate"],
-                            alignment=ft.Alignment.CENTER,
-                            ink=True,
-                            tooltip="Слушать запись голоса" if lang == "ru" else "Слухаць запіс голасу",
-                            on_click=lambda e: self._play_audio(sp.get("sound_url")),
-                            content=ft.Icon(ft.Icons.PLAY_ARROW, color=ft.Colors.WHITE, size=24),
-                        ),
-                        ft.Column(
-                            spacing=2,
-                            expand=True,
-                            controls=[
-                                ft.Text(
-                                    "Голос вида в дикой природе" if lang == "ru" else "Голас віду ў дзікай прыродзе",
-                                    weight=ft.FontWeight.BOLD,
-                                    size=13,
-                                    color=tokens["accent_slate"],
-                                ),
-                                ft.Text(
-                                    sp.get("sound_title") or ("Аутентичная аудиозапись из лесов Беларуси" if lang == "ru" else "Аўтэнтычны аўдыязапіс з лясоў Беларусі"),
-                                    size=12,
-                                    color=tokens["text_secondary"],
-                                ),
-                            ],
-                        ),
-                    ],
-                ),
             )
 
         # Фильтрация типовых заглушек, чтобы не показывать пустые шаблонные фразы
@@ -193,6 +182,7 @@ class SpeciesDetailView(ft.Container):
                                     weight=ft.FontWeight.W_600,
                                     color=tokens["warn_text"],
                                     size=16,
+                                    expand=True,
                                 ),
                             ],
                         ),
@@ -263,15 +253,26 @@ class SpeciesDetailView(ft.Container):
                 )
             )
 
-        # Верхняя панель навигации (без дубля категории — кнопка карты)
+        # Верхняя панель навигации (кнопка возврата, избранное, кнопка карты)
+        is_bm = db_manager.is_bookmarked(self.species_id)
+        map_target = f"/map/index.html?theme={'dark' if is_dark else 'light'}&lang={lang}&species={self.species_id}"
+        self._bookmark_pill = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+            border_radius=Radius.BUTTON,
+            ink=True,
+            on_click=self._toggle_bookmark,
+        )
+        self._render_bookmark_pill_state(is_bm)
+
         header_nav = ft.Row(
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             wrap=True,
             spacing=8,
+            run_spacing=8,
             controls=[
                 ft.OutlinedButton(
                     icon=ft.Icons.ARROW_BACK,
-                    content=ft.Text("Назад в каталог" if lang == "ru" else "Назад у каталог"),
+                    content=ft.Text(self.back_label_ru if lang == "ru" else self.back_label_be),
                     style=ft.ButtonStyle(
                         color=tokens["primary"],
                         side=ft.BorderSide(1, tokens["border_subtle"]),
@@ -279,25 +280,36 @@ class SpeciesDetailView(ft.Container):
                     ),
                     on_click=lambda e: self.on_back(),
                 ),
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=14, vertical=8),
-                    border_radius=Radius.BUTTON,
-                    bgcolor=tokens["primary_container"],
-                    ink=True,
-                    on_click=lambda e: open_target("/map/index.html", self.page),
-                    content=ft.Row(
-                        tight=True,
-                        spacing=6,
-                        controls=[
-                            ft.Icon(ft.Icons.MAP_OUTLINED, size=16, color=tokens["primary"]),
-                            ft.Text(
-                                "Показать на карте" if lang == "ru" else "Паказаць на карце",
-                                size=13,
-                                weight=ft.FontWeight.W_600,
-                                color=tokens["primary"],
+                ft.Row(
+                    tight=True,
+                    spacing=8,
+                    wrap=True,
+                    run_spacing=8,
+                    controls=[
+                        self._bookmark_pill,
+                        ft.Container(
+                            padding=ft.Padding.symmetric(horizontal=14, vertical=8),
+                            border_radius=Radius.BUTTON,
+                            bgcolor=tokens["primary_container"],
+                            ink=True,
+                            on_click=lambda e, tgt=map_target: (
+                                self.on_open_map(tgt) if self.on_open_map is not None else open_target(tgt, self._get_page())
                             ),
-                        ],
-                    ),
+                            content=ft.Row(
+                                tight=True,
+                                spacing=6,
+                                controls=[
+                                    ft.Icon(ft.Icons.MAP_OUTLINED, size=16, color=tokens["primary"]),
+                                    ft.Text(
+                                        "Показать на карте" if lang == "ru" else "Паказаць на карце",
+                                        size=13,
+                                        weight=ft.FontWeight.W_600,
+                                        color=tokens["primary"],
+                                    ),
+                                ],
+                            ),
+                        ),
+                    ],
                 ),
             ],
         )
@@ -373,11 +385,12 @@ class SpeciesDetailView(ft.Container):
                                 clip_behavior=ft.ClipBehavior.HARD_EDGE,
                                 content=ft.Image(
                                     src=sp["image_url"],
-                                    height=320,
+                                    height=hero_img_h,
                                     width=float("inf"),
                                     fit="cover",
+                                    cache_width=800,
                                     error_content=ft.Container(
-                                        height=320,
+                                        height=hero_img_h,
                                         bgcolor=ft.Colors.with_opacity(0.40, tokens["border_subtle"]),
                                         alignment=ft.Alignment.CENTER,
                                         content=ft.Column(
@@ -402,7 +415,7 @@ class SpeciesDetailView(ft.Container):
                 ),
                 ft.Container(
                     col={"sm": 12, "md": 7},
-                    padding=20,
+                    padding=c_pad,
                     border_radius=Radius.CARD,
                     bgcolor=tokens["surface_card"],
                     border=get_card_border(is_dark),
@@ -414,7 +427,7 @@ class SpeciesDetailView(ft.Container):
                             ft.Text(
                                 title,
                                 font_family=Fonts.SERIF,
-                                size=28,
+                                size=22 if is_mobile else 28,
                                 weight=ft.FontWeight.BOLD,
                                 color=tokens["text_primary"],
                             ),
@@ -456,7 +469,6 @@ class SpeciesDetailView(ft.Container):
                                 size=12,
                                 color=tokens["text_secondary"],
                             ),
-                            audio_section,
                         ],
                     ),
                 ),
@@ -478,7 +490,7 @@ class SpeciesDetailView(ft.Container):
                             *(
                                 [
                                     ft.Container(
-                                        padding=20,
+                                        padding=c_pad,
                                         border_radius=Radius.CARD,
                                         bgcolor=tokens["surface_card"],
                                         border=get_card_border(is_dark),
@@ -494,8 +506,9 @@ class SpeciesDetailView(ft.Container):
                                                             "Морфологические признаки" if lang == "ru" else "Марфалагічныя прыкметы",
                                                             font_family=Fonts.SERIF,
                                                             weight=ft.FontWeight.W_600,
-                                                            size=18,
+                                                            size=17 if is_mobile else 18,
                                                             color=tokens["text_primary"],
+                                                            expand=True,
                                                         ),
                                                     ],
                                                 ),
@@ -519,7 +532,7 @@ class SpeciesDetailView(ft.Container):
                         spacing=16,
                         controls=[
                             ft.Container(
-                                padding=20,
+                                padding=c_pad,
                                 border_radius=Radius.CARD,
                                 bgcolor=tokens["surface_card"],
                                 border=get_card_border(is_dark),
@@ -535,21 +548,22 @@ class SpeciesDetailView(ft.Container):
                                                     "Места обитания и ареал" if lang == "ru" else "Месцы пражывання і арэал",
                                                     font_family=Fonts.SERIF,
                                                     weight=ft.FontWeight.W_600,
-                                                    size=18,
+                                                    size=17 if is_mobile else 18,
                                                     color=tokens["text_primary"],
+                                                    expand=True,
                                                 ),
                                             ],
                                         ),
                                         ft.Text(habitat_text, size=15, color=tokens["text_primary"]),
                                         ft.Text("Области обитания:" if lang == "ru" else "Вобласці пражывання:", weight=ft.FontWeight.BOLD, size=12, color=tokens["text_secondary"]),
-                                        ft.Row(wrap=True, spacing=6, controls=region_chips),
+                                        ft.Row(wrap=True, spacing=6, run_spacing=6, controls=region_chips),
                                         ft.Text("Заказники и нацпарки:" if lang == "ru" else "Заказнікі і нацпаркі:", weight=ft.FontWeight.BOLD, size=12, color=tokens["text_secondary"]),
-                                        ft.Row(wrap=True, spacing=6, controls=park_chips),
+                                        ft.Row(wrap=True, spacing=6, run_spacing=6, controls=park_chips),
                                     ],
                                 ),
                             ),
                             ft.Container(
-                                padding=20,
+                                padding=c_pad,
                                 border_radius=Radius.CARD,
                                 bgcolor=tokens["surface_card"],
                                 border=get_card_border(is_dark),
@@ -565,8 +579,9 @@ class SpeciesDetailView(ft.Container):
                                                     "Фенологический календарь" if lang == "ru" else "Феналагічны каляндар",
                                                     font_family=Fonts.SERIF,
                                                     weight=ft.FontWeight.W_600,
-                                                    size=18,
+                                                    size=17 if is_mobile else 18,
                                                     color=tokens["text_primary"],
+                                                    expand=True,
                                                 ),
                                             ],
                                         ),
@@ -575,12 +590,12 @@ class SpeciesDetailView(ft.Container):
                                             size=12,
                                             color=tokens["text_secondary"],
                                         ),
-                                        ft.Row(spacing=4, controls=phenology_chips),
+                                        ft.ResponsiveRow(columns=12, spacing=4, run_spacing=4, controls=phenology_chips),
                                     ],
                                 ),
                             ),
                             ft.Container(
-                                padding=20,
+                                padding=c_pad,
                                 border_radius=Radius.CARD,
                                 bgcolor=ft.Colors.with_opacity(0.10, tokens["accent_crimson"]),
                                 border=ft.Border.all(1, ft.Colors.with_opacity(0.35, tokens["accent_crimson"])),
@@ -598,6 +613,7 @@ class SpeciesDetailView(ft.Container):
                                                     weight=ft.FontWeight.W_600,
                                                     color=tokens["accent_crimson"],
                                                     size=16,
+                                                    expand=True,
                                                 ),
                                             ],
                                         ),
@@ -640,18 +656,15 @@ class SpeciesDetailView(ft.Container):
             ],
         )
 
-        self.content = ft.ListView(
-            expand=True,
-            padding=ft.Padding.only(left=24, right=24, top=24, bottom=44),
-            spacing=20,
-            controls=[
-                header_nav,
-                hero_section,
-                details_grid,
-            ],
+        self.content = self._bind_scroll_view(
+            ft.ListView(
+                expand=True,
+                padding=ft.Padding.only(left=h_pad, right=h_pad, top=14 if is_mobile else 24, bottom=40),
+                spacing=16 if is_mobile else 20,
+                controls=[
+                    header_nav,
+                    hero_section,
+                    details_grid,
+                ],
+            )
         )
-
-    def _play_audio(self, url: Optional[str]):
-        if not url:
-            return
-        open_target(url, self.page)

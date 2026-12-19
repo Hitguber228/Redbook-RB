@@ -9,6 +9,36 @@
   <script src="map_data.js"></script>
   <script src="belarus_borders.js"></script>
   <style>
+    :root {
+      --bg-outside: #D9E0D6;
+      --map-land: #F1F3EA;
+      --oblast-line: #B9C4B4;
+      --state-line: #7F9186;
+      --surface-card: #F4F6F0;
+      --surface-elevated: #FAFBF5;
+      --border-subtle: #CBD3C6;
+      --text-primary: #16201C;
+      --text-secondary: #55645C;
+      --primary: #1C4234;
+      --on-primary: #EEF3EA;
+      --primary-container: #CFDFD3;
+    }
+
+    body[data-theme="dark"] {
+      --bg-outside: #0B110E;
+      --map-land: #16201A;
+      --oblast-line: #2F3D35;
+      --state-line: #5C7266;
+      --surface-card: #172019;
+      --surface-elevated: #1F2A23;
+      --border-subtle: #2B3830;
+      --text-primary: #E3E8E0;
+      --text-secondary: #9BAAA1;
+      --primary: #7CC4A4;
+      --on-primary: #0A1A13;
+      --primary-container: #234637;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -20,15 +50,15 @@
       height: 100%;
       width: 100%;
       overflow: hidden;
-      background: #D9E0D6;
-      color: #16201C;
+      background: var(--bg-outside);
+      color: var(--text-primary);
     }
 
     #map {
       height: 100%;
       width: 100%;
       z-index: 1;
-      background: #D9E0D6;
+      background: var(--bg-outside);
     }
 
     /* Расположение элементов Leaflet */
@@ -38,13 +68,26 @@
 
     .leaflet-control-layers {
       border-radius: 14px !important;
-      border: 1px solid #CBD3C6 !important;
+      border: 1px solid var(--border-subtle) !important;
       box-shadow: 0 1px 3px rgba(22, 32, 28, 0.08), 0 10px 24px rgba(22, 32, 28, 0.12) !important;
-      background: #FAFBF5 !important;
-      padding: 8px 14px !important;
+      background: var(--surface-elevated) !important;
+      padding: 6px 10px !important;
       font-size: 12px !important;
       font-weight: 600 !important;
-      color: #16201C !important;
+      color: var(--text-primary) !important;
+    }
+
+    .leaflet-control-layers-toggle {
+      width: 34px !important;
+      height: 34px !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231C4234' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 12 12 22 7 12 2'/%3E%3Cpolyline points='2 17 12 22 22 17'/%3E%3Cpolyline points='2 12 12 17 22 12'/%3E%3C/svg%3E") !important;
+      background-size: 20px 20px !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+    }
+
+    body[data-theme="dark"] .leaflet-control-layers-toggle {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%237CC4A4' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 12 12 22 7 12 2'/%3E%3Cpolyline points='2 17 12 22 22 17'/%3E%3Cpolyline points='2 12 12 17 22 12'/%3E%3C/svg%3E") !important;
     }
 
     /* Верхняя минималистичная панель управления */
@@ -57,18 +100,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #FAFBF5;
+      background: var(--surface-elevated);
       padding: 10px 18px;
       border-radius: 20px;
       box-shadow: 0 1px 3px rgba(22, 32, 28, 0.08), 0 10px 24px rgba(22, 32, 28, 0.12);
-      border: 1px solid #CBD3C6;
+      border: 1px solid var(--border-subtle);
       pointer-events: auto;
     }
 
     .brand-title {
       font-size: 16px;
       font-weight: 700;
-      color: #1C4234;
+      color: var(--primary);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -81,12 +124,32 @@
       gap: 10px;
     }
 
+    .theme-toggle-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
     .toggle-sidebar-btn {
       display: flex;
       align-items: center;
       gap: 6px;
-      background: #1C4234;
-      color: #EEF3EA;
+      background: var(--primary);
+      color: var(--on-primary);
       border: none;
       padding: 8px 14px;
       border-radius: 10px;
@@ -97,7 +160,297 @@
     }
 
     .toggle-sidebar-btn:hover {
-      background: #163529;
+      opacity: 0.92;
+    }
+
+    /* Тёмная тема для панелей, карточек, выпадающих списков, попапов и модального окна */
+    body[data-theme="dark"] .filter-sidebar,
+    body[data-theme="dark"] .reopen-tab-btn,
+    body[data-theme="dark"] .legend-card,
+    body[data-theme="dark"] .radius-panel,
+    body[data-theme="dark"] .species-modal-card,
+    body[data-theme="dark"] .combobox-dropdown,
+    body[data-theme="dark"] .leaflet-popup-content-wrapper,
+    body[data-theme="dark"] .leaflet-popup-tip {
+      background: var(--surface-elevated) !important;
+      color: var(--text-primary) !important;
+      border-color: var(--border-subtle) !important;
+    }
+    body[data-theme="dark"] .sidebar-header,
+    body[data-theme="dark"] .dropdown-search-header,
+    body[data-theme="dark"] .analysis-header,
+    body[data-theme="dark"] .modal-header,
+    body[data-theme="dark"] .radius-header {
+      background: var(--surface-card) !important;
+      border-color: var(--border-subtle) !important;
+    }
+    body[data-theme="dark"] .sidebar-header-title,
+    body[data-theme="dark"] .modal-sp-name,
+    body[data-theme="dark"] .modal-section-title,
+    body[data-theme="dark"] .filter-label,
+    body[data-theme="dark"] .analysis-district-title,
+    body[data-theme="dark"] .species-name,
+    body[data-theme="dark"] .trigger-label-title,
+    body[data-theme="dark"] .dropdown-sp-title,
+    body[data-theme="dark"] .dropdown-search-header input,
+    body[data-theme="dark"] .cat-btn,
+    body[data-theme="dark"] .cat-btn-name,
+    body[data-theme="dark"] .radio-item,
+    body[data-theme="dark"] .radio-text {
+      color: var(--text-primary) !important;
+    }
+    body[data-theme="dark"] .sidebar-header-sub,
+    body[data-theme="dark"] .modal-sp-lat,
+    body[data-theme="dark"] .modal-text,
+    body[data-theme="dark"] .species-lat,
+    body[data-theme="dark"] .trigger-label-sub,
+    body[data-theme="dark"] .dropdown-sp-sub,
+    body[data-theme="dark"] .cat-btn-count,
+    body[data-theme="dark"] .radio-count {
+      color: var(--text-secondary) !important;
+    }
+    body[data-theme="dark"] .analysis-district-sub {
+      color: var(--primary) !important;
+    }
+    body[data-theme="dark"] .filter-select,
+    body[data-theme="dark"] .combobox-trigger,
+    body[data-theme="dark"] .species-search-input,
+    body[data-theme="dark"] .cat-btn,
+    body[data-theme="dark"] .radio-item,
+    body[data-theme="dark"] .species-item,
+    body[data-theme="dark"] .radius-pill,
+    body[data-theme="dark"] .btn-reset,
+    body[data-theme="dark"] .close-arrow-btn,
+    body[data-theme="dark"] .radius-item,
+    body[data-theme="dark"] .modal-stat-box {
+      background: var(--surface-card) !important;
+      color: var(--text-primary) !important;
+      border-color: var(--border-subtle) !important;
+    }
+    body[data-theme="dark"] .dropdown-item:hover {
+      background: var(--surface-card) !important;
+    }
+    body[data-theme="dark"] .cat-btn.selected,
+    body[data-theme="dark"] .radio-item.selected,
+    body[data-theme="dark"] .dropdown-item.selected {
+      background: var(--primary-container) !important;
+      border-color: var(--primary) !important;
+    }
+    body[data-theme="dark"] .radius-pill.active {
+      background: var(--primary) !important;
+      color: var(--on-primary) !important;
+      border-color: var(--primary) !important;
+    }
+    body[data-theme="dark"] .dotted-divider,
+    body[data-theme="dark"] .filter-divider {
+      border-color: var(--border-subtle) !important;
+    }
+    body[data-theme="dark"] .leaflet-control-zoom a,
+    body[data-theme="dark"] .leaflet-control-layers,
+    body[data-theme="dark"] .leaflet-control-attribution {
+      background: var(--surface-elevated) !important;
+      color: var(--text-primary) !important;
+      border-color: var(--border-subtle) !important;
+    }
+
+    /* Картографические подписи областей, городов, рек и ООПТ */
+    .map-text-label {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      pointer-events: auto;
+    }
+    .oblast-label-box {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      pointer-events: none;
+      user-select: none;
+    }
+    .oblast-label-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: #1C4234;
+      text-shadow:
+        -1px -1px 0 rgba(255,255,255,0.92),
+         1px -1px 0 rgba(255,255,255,0.92),
+        -1px  1px 0 rgba(255,255,255,0.92),
+         1px  1px 0 rgba(255,255,255,0.92),
+         0 0 6px rgba(255,255,255,0.95);
+      white-space: nowrap;
+    }
+    .oblast-label-count {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #2D5A47;
+      background: rgba(244, 246, 240, 0.86);
+      border: 1px solid rgba(28, 66, 52, 0.22);
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    body[data-theme="dark"] .oblast-label-title,
+    .map-satellite-mode .oblast-label-title {
+      color: #EEF3EA;
+      text-shadow:
+        -1px -1px 0 rgba(10, 26, 19, 0.95),
+         1px -1px 0 rgba(10, 26, 19, 0.95),
+        -1px  1px 0 rgba(10, 26, 19, 0.95),
+         1px  1px 0 rgba(10, 26, 19, 0.95),
+         0 0 8px rgba(0, 0, 0, 0.9);
+    }
+    body[data-theme="dark"] .oblast-label-count,
+    .map-satellite-mode .oblast-label-count {
+      color: #7CC4A4;
+      background: rgba(15, 22, 19, 0.86);
+      border-color: rgba(124, 196, 164, 0.35);
+    }
+
+    .city-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transform: translate(-5px, -50%);
+    }
+    .city-dot {
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1.5px #FFFFFF, 0 1px 3px rgba(0,0,0,0.35);
+    }
+    .city-dot-capital {
+      width: 11px;
+      height: 11px;
+      background: #A8243A;
+      box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px #A8243A;
+    }
+    .city-dot-oblast {
+      width: 8px;
+      height: 8px;
+      background: #1C4234;
+    }
+    .city-dot-town {
+      width: 6px;
+      height: 6px;
+      background: #475569;
+    }
+    .city-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #16201C;
+      text-shadow:
+        -1px -1px 0 rgba(255,255,255,0.95),
+         1px -1px 0 rgba(255,255,255,0.95),
+        -1px  1px 0 rgba(255,255,255,0.95),
+         1px  1px 0 rgba(255,255,255,0.95);
+    }
+    .city-name-capital {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+    .city-name-town {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #334155;
+    }
+    body[data-theme="dark"] .city-name,
+    .map-satellite-mode .city-name {
+      color: #F4F6F0;
+      text-shadow:
+        -1px -1px 0 rgba(10, 20, 15, 0.95),
+         1px -1px 0 rgba(10, 20, 15, 0.95),
+        -1px  1px 0 rgba(10, 20, 15, 0.95),
+         1px  1px 0 rgba(10, 20, 15, 0.95);
+    }
+
+    .water-name {
+      font-size: 10.5px;
+      font-style: italic;
+      font-weight: 700;
+      color: #0369A1;
+      text-shadow:
+        -1px -1px 0 rgba(255,255,255,0.9),
+         1px -1px 0 rgba(255,255,255,0.9),
+        -1px  1px 0 rgba(255,255,255,0.9),
+         1px  1px 0 rgba(255,255,255,0.9);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    body[data-theme="dark"] .water-name,
+    .map-satellite-mode .water-name {
+      color: #7DD3FC;
+      text-shadow:
+        -1px -1px 0 rgba(8, 20, 30, 0.95),
+         1px -1px 0 rgba(8, 20, 30, 0.95),
+        -1px  1px 0 rgba(8, 20, 30, 0.95),
+         1px  1px 0 rgba(8, 20, 30, 0.95);
+    }
+
+    .oopt-label-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #EEF3EA;
+      background: rgba(28, 66, 52, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+
+    .offline-notice-banner {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 990;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      max-width: min(560px, calc(100vw - 120px));
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #FEF3C7;
+      color: #78350F;
+      border: 1px solid #D97706;
+      box-shadow: 0 4px 16px rgba(22, 32, 28, 0.16);
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    body[data-theme="dark"] .offline-notice-banner {
+      background: #2B2214;
+      color: #FDE68A;
+      border-color: #D97706;
+    }
+    .offline-notice-retry {
+      background: #D97706;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .offline-notice-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
     }
 
     /* Боковая панель фильтров на surface_elevated */
@@ -1060,22 +1413,6 @@
       opacity: 0.88;
     }
 
-    .hint-banner {
-      position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 997;
-      background: rgba(22, 32, 28, 0.85);
-      color: #EEF3EA;
-      padding: 9px 16px;
-      border-radius: 12px;
-      font-size: 12.5px;
-      font-weight: 500;
-      pointer-events: none;
-      transition: opacity 0.25s ease-in;
-    }
-
     /* Плавающая интерактивная легенда (скрыта, чтобы не дублировать правую панель) */
     .legend-card { display: none; }
 
@@ -1258,6 +1595,146 @@
       85% { opacity: 1; transform: translate(-50%, 0); }
       100% { opacity: 0; transform: translate(-50%, -10px); }
     }
+
+    /* Компактная плавающая плашка результатов радиуса на мобильном */
+    .mobile-radius-toast {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      z-index: 998;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+      border: 1.5px solid var(--primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mobile-radius-toast-btn {
+      background: var(--primary);
+      color: var(--on-primary);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* Режим встроенного WebView внутри Flet (шапка уже есть у приложения) */
+    body.embedded-webview .brand-title {
+      display: none;
+    }
+    body.embedded-webview .top-bar {
+      left: auto;
+      right: 10px;
+      top: 10px;
+      padding: 6px 8px;
+      border-radius: 14px;
+    }
+
+    /* Адаптация под смартфоны и планшеты (< 768px): Bottom Sheet для фильтров */
+    @media (max-width: 767px) {
+      .top-bar {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        padding: 7px 10px;
+        border-radius: 14px;
+        gap: 8px;
+      }
+      .brand-title {
+        font-size: 13px;
+        min-width: 0;
+      }
+      .brand-title span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .theme-toggle-btn {
+        padding: 6px 9px;
+        font-size: 11px;
+      }
+      .toggle-sidebar-btn {
+        padding: 6px 10px;
+        font-size: 11.5px;
+      }
+      .filter-sidebar {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        width: auto;
+        max-width: none;
+        max-height: 56vh;
+        border-radius: 18px;
+        transform: translateY(0);
+      }
+      .filter-sidebar.collapsed {
+        transform: translateY(calc(100% + 24px));
+        pointer-events: none;
+      }
+      .reopen-tab-btn {
+        display: none !important;
+      }
+      .leaflet-bottom.leaflet-right {
+        right: 8px !important;
+        bottom: 8px !important;
+      }
+      .leaflet-control-attribution {
+        font-size: 9.5px !important;
+        padding: 2px 7px !important;
+      }
+      .offline-notice-banner {
+        top: 56px;
+        left: 8px;
+        right: 8px;
+        transform: none;
+        max-width: none;
+        flex-wrap: wrap;
+        font-size: 11.5px;
+        padding: 8px 10px;
+      }
+      .hint-banner {
+        left: 12px;
+        right: 12px;
+        bottom: 34px;
+        transform: none;
+        text-align: center;
+        font-size: 11px;
+        padding: 7px 12px;
+      }
+      @keyframes fadeInOut {
+        0% { opacity: 0; transform: translateY(10px); }
+        15% { opacity: 1; transform: translateY(0); }
+        85% { opacity: 1; transform: translateY(0); }
+        100% { opacity: 0; transform: translateY(-10px); }
+      }
+      .species-modal-backdrop {
+        padding: 10px;
+      }
+      .species-modal-card {
+        max-height: 88vh;
+        border-radius: 16px;
+      }
+      .modal-hero {
+        height: 155px;
+      }
+      .modal-content-body {
+        padding: 14px;
+        gap: 10px;
+      }
+      .modal-sp-name {
+        font-size: 17px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1275,11 +1752,12 @@
     </div>
 
     <div class="top-actions">
+      <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleMapTheme()">Тёмная тема</button>
       <button class="toggle-sidebar-btn" onclick="toggleSidebar()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
         </svg>
-        <span>Фильтры и поиск</span>
+        <span id="topFilterBtnText">Фильтры и поиск</span>
       </button>
     </div>
   </div>
@@ -1510,9 +1988,34 @@
     </div>
   </div>
 
+  <!-- Уведомление об отсутствии интернета -->
+  <div class="offline-notice-banner" id="offlineNoticeBanner" role="status">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+      <line x1="1" y1="1" x2="23" y2="23"></line>
+      <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+      <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+      <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+      <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+      <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+      <line x1="12" y1="20" x2="12.01" y2="20"></line>
+    </svg>
+    <div style="flex:1;">
+      <strong id="offlineNoticeTitle">Нет подключения к интернету.</strong>
+      <span id="offlineNoticeText"> Спутниковые снимки недоступны — включён зелёный офлайн-режим (границы, города, реки и все 515 видов работают).</span>
+    </div>
+    <button type="button" class="offline-notice-retry" id="offlineRetryBtn" onclick="retryOnlineSatellite()">Повторить</button>
+    <button type="button" class="offline-notice-close" onclick="hideOfflineNotice()" title="Закрыть">✕</button>
+  </div>
+
   <!-- Подсказка (исчезает через 6 секунд) -->
   <div class="hint-banner" id="hintBanner">
-    Кликните в любую точку Беларуси — в панели справа отобразится район, населённый пункт и редкие виды.
+    Кликните в любую точку Беларуси — отобразится район, населённый пункт и редкие виды.
+  </div>
+
+  <!-- Мобильная компактная плашка результатов точки -->
+  <div class="mobile-radius-toast" id="mobileRadiusToast" onclick="openMobileAnalysisSheet()">
+    <span id="mobileRadiusToastText">Найдено видов: 0</span>
+    <span class="mobile-radius-toast-btn" id="mobileRadiusToastBtn">Показать</span>
   </div>
 
   <!-- Модальное окно паспорта вида на веб-карте -->
@@ -1550,11 +2053,6 @@
         <div id="modalLookAlikeBlock" style="display: none;">
           <div class="modal-section-title">Сходные виды</div>
           <div class="modal-text" id="modalLookAlike"></div>
-        </div>
-
-        <div id="modalAudioBlock" style="display: none; margin-top: 4px;">
-          <div class="modal-section-title">Голос / Звук вида в природе</div>
-          <audio id="modalAudioPlayer" controls style="width: 100%; height: 38px; margin-top: 4px;"></audio>
         </div>
 
         <div style="margin-top: 10px; display: flex; gap: 10px;">
@@ -1595,62 +2093,496 @@
       position: 'bottomright'
     }).addAttribution('ГИС мониторинга биоразнообразия Республики Беларусь • WGS-84').addTo(map);
 
-    // 3. Автономная векторная основа Беларуси (работает 100% офлайн без белого экрана)
+    // 3. Автономная векторная основа + топографические и информативные слои Беларуси
     map.createPane('belarusVectorPane');
     map.getPane('belarusVectorPane').style.zIndex = 201;
+    map.createPane('belarusWaterPane');
+    map.getPane('belarusWaterPane').style.zIndex = 205;
+    map.createPane('belarusLabelsPane');
+    map.getPane('belarusLabelsPane').style.zIndex = 450;
+
+    let oblastsLayer = null;
+    let stateLayer = null;
+    let currentBaseMode = 'satellite'; // 'satellite' | 'topo' | 'relief' | 'light' | 'offline'
+
+    const OBLAST_INFO = {
+      'BY-BR': { ru: 'Брестская обл.', be: 'Брэсцкая вобл.', key: 'Брест', center: [52.32, 26.68], lightFill: '#8DB982', darkFill: '#1D3322' },
+      'BY-VI': { ru: 'Витебская обл.', be: 'Віцебская вобл.', key: 'Витебск', center: [55.12, 28.65], lightFill: '#82B078', darkFill: '#1A2E1F' },
+      'BY-HO': { ru: 'Гомельская обл.', be: 'Гомельская вобл.', key: 'Гомель', center: [52.34, 29.88], lightFill: '#92BD86', darkFill: '#1F3624' },
+      'BY-HR': { ru: 'Гродненская обл.', be: 'Гродзенская вобл.', key: 'Гродн', center: [53.50, 25.18], lightFill: '#88B47E', darkFill: '#1C3121' },
+      'BY-MI': { ru: 'Минская обл.', be: 'Мінская вобл.', key: 'Минск', center: [53.36, 27.60], lightFill: '#96C08A', darkFill: '#213826' },
+      'BY-MA': { ru: 'Могилёвская обл.', be: 'Магілёўская вобл.', key: 'Могил', center: [53.58, 30.15], lightFill: '#84B27A', darkFill: '#1B2F20' }
+    };
+
+    const FOREST_MASSIFS = [
+      { coords: [[52.85,23.60],[52.95,24.15],[52.60,24.30],[52.40,23.95],[52.55,23.55]] }, // Беловежская пуща
+      { coords: [[54.15,25.95],[54.22,26.65],[53.85,26.72],[53.75,26.15],[53.95,25.85]] }, // Налибокская пуща
+      { coords: [[52.35,26.90],[52.45,28.55],[51.85,28.90],[51.70,27.15]] },                // Полесье и Припять
+      { coords: [[55.05,27.95],[55.15,28.75],[54.55,28.70],[54.55,27.90]] },                // Березинские леса
+      { coords: [[55.90,27.60],[56.10,29.00],[55.55,29.30],[55.45,27.80]] },                // Красный Бор / Освейское
+      { coords: [[53.55,28.85],[53.75,29.65],[53.15,29.85],[52.95,29.05]] }                 // Березинско-Друцкие леса
+    ];
+
+    const BELARUS_CITIES = [
+      { id: 'minsk', tier: 'capital', lat: 53.9006, lng: 27.5590, ru: 'Минск', be: 'Мінск' },
+      { id: 'brest', tier: 'oblast', lat: 52.0976, lng: 23.7341, ru: 'Брест', be: 'Брэст' },
+      { id: 'grodno', tier: 'oblast', lat: 53.6884, lng: 23.8258, ru: 'Гродно', be: 'Гродна' },
+      { id: 'vitebsk', tier: 'oblast', lat: 55.1904, lng: 30.2049, ru: 'Витебск', be: 'Віцебск' },
+      { id: 'gomel', tier: 'oblast', lat: 52.4345, lng: 30.9754, ru: 'Гомель', be: 'Гомель' },
+      { id: 'mogilev', tier: 'oblast', lat: 53.8938, lng: 30.3353, ru: 'Могилёв', be: 'Магілёў' },
+      { id: 'polotsk', tier: 'town', lat: 55.4879, lng: 28.7856, ru: 'Полоцк', be: 'Полацк' },
+      { id: 'orsha', tier: 'town', lat: 54.5092, lng: 30.4172, ru: 'Орша', be: 'Орша' },
+      { id: 'borisov', tier: 'town', lat: 54.2279, lng: 28.5050, ru: 'Борисов', be: 'Барысаў' },
+      { id: 'bobruisk', tier: 'town', lat: 53.1384, lng: 29.2214, ru: 'Бобруйск', be: 'Бабруйск' },
+      { id: 'baranovichi', tier: 'town', lat: 53.1327, lng: 26.0139, ru: 'Барановичи', be: 'Баранавічы' },
+      { id: 'pinsk', tier: 'town', lat: 52.1229, lng: 26.0951, ru: 'Пинск', be: 'Пінск' },
+      { id: 'mozyr', tier: 'town', lat: 52.0495, lng: 29.2456, ru: 'Мозырь', be: 'Мазыр' },
+      { id: 'lida', tier: 'town', lat: 53.8833, lng: 25.2997, ru: 'Лида', be: 'Ліда' },
+      { id: 'soligorsk', tier: 'town', lat: 52.7876, lng: 27.5415, ru: 'Солигорск', be: 'Салігорск' },
+      { id: 'molodechno', tier: 'town', lat: 54.3167, lng: 26.8500, ru: 'Молодечно', be: 'Маладзечна' },
+      { id: 'zhlobin', tier: 'town', lat: 52.8926, lng: 30.0240, ru: 'Жлобин', be: 'Жлобін' },
+      { id: 'slutsk', tier: 'town', lat: 53.0274, lng: 27.5597, ru: 'Слуцк', be: 'Слуцк' },
+      { id: 'braslav', tier: 'town', lat: 55.6373, lng: 27.0419, ru: 'Браслав', be: 'Браслаў' },
+      { id: 'kamenets', tier: 'town', lat: 52.4000, lng: 23.8100, ru: 'Каменец', be: 'Каменец' },
+      { id: 'turov', tier: 'town', lat: 52.0680, lng: 27.7360, ru: 'Туров', be: 'Тураў' },
+      { id: 'nesvizh', tier: 'town', lat: 53.2180, lng: 26.6780, ru: 'Несвиж', be: 'Нясвіж' },
+      { id: 'myadel', tier: 'town', lat: 54.8750, lng: 26.9350, ru: 'Мядель', be: 'Мядзел' },
+      { id: 'lepel', tier: 'town', lat: 54.8833, lng: 28.6989, ru: 'Лепель', be: 'Лепель' }
+    ];
+
+    const BELARUS_RIVERS = [
+      { ru: 'р. Припять', be: 'р. Прыпяць', labelAt: [52.14, 27.45], pts: [[51.90,23.95],[52.08,25.10],[52.12,26.15],[52.08,27.25],[52.14,28.10],[52.06,29.25],[51.78,30.18],[51.45,30.58]] },
+      { ru: 'р. Днепр', be: 'р. Дняпро', labelAt: [53.45, 30.35], pts: [[54.65,30.90],[54.50,30.42],[53.90,30.34],[53.08,30.05],[52.50,30.25],[52.00,30.65],[51.45,30.58]] },
+      { ru: 'р. Березина', be: 'р. Бярэзіна', labelAt: [53.65, 28.95], pts: [[54.90,28.05],[54.45,28.32],[54.23,28.51],[53.80,28.98],[53.14,29.23],[52.63,29.75],[52.50,30.25]] },
+      { ru: 'р. Сож', be: 'р. Сож', labelAt: [53.05, 31.15], pts: [[53.95,31.95],[53.55,31.30],[53.10,31.12],[52.44,30.98],[52.02,30.78]] },
+      { ru: 'р. Неман', be: 'р. Нёман', labelAt: [53.52, 25.55], pts: [[53.46,27.05],[53.55,26.35],[53.48,25.50],[53.60,24.60],[53.69,23.82]] },
+      { ru: 'р. Зап. Двина', be: 'р. Зах. Дзвіна', labelAt: [55.40, 29.25], pts: [[55.60,30.85],[55.19,30.20],[55.12,29.55],[55.49,28.78],[55.65,27.92],[55.82,27.20]] }
+    ];
+
+    const BELARUS_LAKES = [
+      { ru: 'оз. Нарочь', be: 'воз. Нарач', lat: 54.855, lng: 26.78, r: 7500 },
+      { ru: 'Браславские оз.', be: 'Браслаўскія азёры', lat: 55.63, lng: 27.08, r: 8500 },
+      { ru: 'оз. Освейское', be: 'воз. Асвейскае', lat: 56.01, lng: 28.14, r: 6500 },
+      { ru: 'оз. Выгонощанское', be: 'воз. Выганашчанскае', lat: 52.68, lng: 25.95, r: 5000 },
+      { ru: 'оз. Червоное', be: 'воз. Чырвонае', lat: 52.39, lng: 27.95, r: 6000 },
+      { ru: 'оз. Лукомское', be: 'воз. Лукомскае', lat: 54.67, lng: 29.09, r: 5800 }
+    ];
+
+    function isDarkThemeActive() {
+      return document.body.getAttribute('data-theme') === 'dark';
+    }
+
+    function countSpeciesInOblast(oblastKey) {
+      if (typeof REDBOOK_SPECIES === 'undefined') return 0;
+      let n = 0;
+      const seen = new Set();
+      REDBOOK_SPECIES.forEach(sp => {
+        if (seen.has(sp.id)) return;
+        const regs = sp.distribution_rb || [];
+        if (regs.some(r => r && r.indexOf(oblastKey) !== -1)) {
+          seen.add(sp.id);
+          n++;
+        }
+      });
+      return n;
+    }
+
+    function applyVectorThemeStyles() {
+      const dark = isDarkThemeActive();
+      const isOffline = (currentBaseMode === 'offline');
+      const isSat = (currentBaseMode === 'satellite');
+
+      document.body.classList.toggle('map-satellite-mode', isSat);
+
+      if (oblastsLayer) {
+        oblastsLayer.eachLayer(layer => {
+          const iso = layer.feature && layer.feature.properties ? layer.feature.properties.shapeISO : '';
+          const meta = OBLAST_INFO[iso];
+          const fillHex = meta ? (dark ? meta.darkFill : meta.lightFill) : (dark ? '#16201A' : '#F1F3EA');
+          layer.setStyle({
+            fillColor: fillHex,
+            fillOpacity: isOffline ? 0.92 : (isSat ? 0.03 : 0.05),
+            color: isSat ? 'rgba(255,255,255,0.58)' : (dark ? '#4B6356' : '#6A7F72'),
+            weight: isOffline ? 1.4 : 1.5,
+            dashArray: isOffline ? null : '4, 3'
+          });
+        });
+      }
+      if (stateLayer) {
+        stateLayer.setStyle({
+          fill: false,
+          color: isSat ? '#F4F6F0' : (dark ? '#7CC4A4' : '#1C4234'),
+          weight: 2.3
+        });
+      }
+      if (typeof ooptOverlay !== 'undefined' && ooptOverlay) {
+        ooptOverlay.eachLayer(layer => {
+          if (layer.setStyle) {
+            layer.setStyle({
+              color: isSat ? '#7CC4A4' : '#1C4234',
+              fillColor: isSat ? '#7CC4A4' : '#1C4234',
+              fillOpacity: isSat ? 0.14 : 0.16,
+              weight: isSat ? 2.0 : 1.6
+            });
+          }
+        });
+      }
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) {
+        const isBe = (window.MAP_LANG === 'be');
+        btn.textContent = dark
+          ? (isBe ? 'Светлая тэма' : 'Светлая тема')
+          : (isBe ? 'Цёмная тэма' : 'Тёмная тема');
+      }
+    }
+
+    function toggleMapTheme() {
+      if (isDarkThemeActive()) {
+        document.body.removeAttribute('data-theme');
+      } else {
+        document.body.setAttribute('data-theme', 'dark');
+      }
+      applyVectorThemeStyles();
+    }
 
     if (typeof BELARUS_OBLASTS_GEOJSON !== 'undefined') {
-      L.geoJSON(BELARUS_OBLASTS_GEOJSON, {
+      oblastsLayer = L.geoJSON(BELARUS_OBLASTS_GEOJSON, {
         pane: 'belarusVectorPane',
-        interactive: false,
-        style: {
-          fillColor: '#F1F3EA',
-          fillOpacity: 1,
-          color: '#B9C4B4',
-          weight: 1.2
+        interactive: true,
+        onEachFeature: function(feature, layer) {
+          const iso = feature.properties ? feature.properties.shapeISO : '';
+          const meta = OBLAST_INFO[iso];
+          if (!meta) return;
+          layer.on('mouseover', function() {
+            const isOffline = (currentBaseMode === 'offline');
+            layer.setStyle({
+              fillOpacity: isOffline ? 1 : 0.16,
+              weight: 2.4
+            });
+          });
+          layer.on('mouseout', function() {
+            applyVectorThemeStyles();
+          });
+          layer.on('click', function(ev) {
+            if (ev && ev.latlng) {
+              performRadiusSearch(ev.latlng.lat, ev.latlng.lng);
+              if (window.innerWidth >= 768) {
+                openSidebar();
+              }
+            }
+          });
         }
       }).addTo(map);
     }
 
     if (typeof BELARUS_STATE_GEOJSON !== 'undefined') {
-      const stateLayer = L.geoJSON(BELARUS_STATE_GEOJSON, {
+      stateLayer = L.geoJSON(BELARUS_STATE_GEOJSON, {
         pane: 'belarusVectorPane',
-        interactive: false,
-        style: {
-          fill: false,
-          color: '#7F9186',
-          weight: 1.8
-        }
+        interactive: false
       }).addTo(map);
       try {
         map.fitBounds(stateLayer.getBounds(), { padding: [24, 24] });
       } catch (e) {}
     }
 
-    // Пустой слой-пустышка для чистого векторного режима без интернета
+    // Оверлейные информативные слои
+    const oblastLabelsOverlay = L.layerGroup().addTo(map);
+    const citiesOverlay = L.layerGroup().addTo(map);
+    const townMarkersLayer = L.layerGroup();
+    const waterOverlay = L.layerGroup();
+    const landscapeOverlay = L.layerGroup();
+    const ooptOverlay = L.layerGroup().addTo(map);
+    const ooptLabelsLayer = L.layerGroup();
+
+    if (typeof FOREST_MASSIFS !== 'undefined') {
+      FOREST_MASSIFS.forEach(fm => {
+        L.polygon(fm.coords, {
+          pane: 'belarusWaterPane',
+          color: '#3B6E3A',
+          weight: 0.8,
+          opacity: 0.35,
+          fillColor: '#4E8248',
+          fillOpacity: 0.36,
+          interactive: false
+        }).addTo(landscapeOverlay);
+      });
+    }
+
+    function rebuildInformationalLayers() {
+      const isBe = (window.MAP_LANG === 'be');
+
+      // 1. Подписи 6 областей со счётчиками редких видов
+      oblastLabelsOverlay.clearLayers();
+      Object.keys(OBLAST_INFO).forEach(iso => {
+        const meta = OBLAST_INFO[iso];
+        const title = isBe ? meta.be : meta.ru;
+        const spCount = countSpeciesInOblast(meta.key);
+        const countLabel = isBe ? `${spCount} відаў` : `${spCount} видов`;
+        L.marker(meta.center, {
+          pane: 'belarusLabelsPane',
+          interactive: false,
+          icon: L.divIcon({
+            className: 'map-text-label',
+            html: `<div class="oblast-label-box"><span class="oblast-label-title">${title}</span><span class="oblast-label-count">${countLabel}</span></div>`,
+            iconSize: [140, 36],
+            iconAnchor: [70, 18]
+          })
+        }).addTo(oblastLabelsOverlay);
+      });
+
+      // 2. Города Беларуси (иерархия: столица + облцентры всегда, райцентры от zoom >= 8)
+      citiesOverlay.clearLayers();
+      townMarkersLayer.clearLayers();
+      BELARUS_CITIES.forEach(c => {
+        const name = isBe ? c.be : c.ru;
+        const dotCls = c.tier === 'capital' ? 'city-dot-capital' : (c.tier === 'oblast' ? 'city-dot-oblast' : 'city-dot-town');
+        const nameCls = c.tier === 'capital' ? 'city-name-capital' : (c.tier === 'town' ? 'city-name-town' : '');
+        const marker = L.marker([c.lat, c.lng], {
+          pane: 'belarusLabelsPane',
+          icon: L.divIcon({
+            className: 'map-text-label',
+            html: `<div class="city-chip" title="${name}"><span class="city-dot ${dotCls}"></span><span class="city-name ${nameCls}">${name}</span></div>`,
+            iconSize: [120, 20],
+            iconAnchor: [5, 10]
+          })
+        });
+        marker.on('click', function(ev) {
+          L.DomEvent.stopPropagation(ev);
+          map.flyTo([c.lat, c.lng], Math.max(map.getZoom(), 9), { duration: 0.6 });
+          performRadiusSearch(c.lat, c.lng);
+          openSidebar();
+        });
+        if (c.tier === 'town') {
+          marker.addTo(townMarkersLayer);
+        } else {
+          marker.addTo(citiesOverlay);
+        }
+      });
+
+      // 3. Главные реки и озёра Беларуси
+      waterOverlay.clearLayers();
+      BELARUS_RIVERS.forEach(riv => {
+        L.polyline(riv.pts, {
+          pane: 'belarusWaterPane',
+          color: '#38BDF8',
+          weight: 2.2,
+          opacity: 0.72,
+          smoothFactor: 1.5,
+          interactive: false
+        }).addTo(waterOverlay);
+        L.marker(riv.labelAt, {
+          pane: 'belarusLabelsPane',
+          interactive: false,
+          icon: L.divIcon({
+            className: 'map-text-label',
+            html: `<span class="water-name">${isBe ? riv.be : riv.ru}</span>`,
+            iconSize: [90, 16],
+            iconAnchor: [45, 8]
+          })
+        }).addTo(waterOverlay);
+      });
+      BELARUS_LAKES.forEach(lk => {
+        L.circle([lk.lat, lk.lng], {
+          pane: 'belarusWaterPane',
+          radius: lk.r,
+          color: '#0284C7',
+          weight: 1.2,
+          fillColor: '#38BDF8',
+          fillOpacity: 0.35,
+          interactive: false
+        }).addTo(waterOverlay);
+        L.marker([lk.lat, lk.lng], {
+          pane: 'belarusLabelsPane',
+          interactive: false,
+          icon: L.divIcon({
+            className: 'map-text-label',
+            html: `<span class="water-name">${isBe ? lk.be : lk.ru}</span>`,
+            iconSize: [110, 16],
+            iconAnchor: [55, 8]
+          })
+        }).addTo(waterOverlay);
+      });
+    }
+
+    function updateZoomDependentLabels() {
+      const z = map.getZoom();
+      if (map.hasLayer(citiesOverlay)) {
+        if (z >= 8) {
+          if (!map.hasLayer(townMarkersLayer)) map.addLayer(townMarkersLayer);
+        } else if (map.hasLayer(townMarkersLayer)) {
+          map.removeLayer(townMarkersLayer);
+        }
+      } else if (map.hasLayer(townMarkersLayer)) {
+        map.removeLayer(townMarkersLayer);
+      }
+
+      if (map.hasLayer(ooptOverlay) && z >= 7) {
+        if (!map.hasLayer(ooptLabelsLayer)) map.addLayer(ooptLabelsLayer);
+      } else if (map.hasLayer(ooptLabelsLayer)) {
+        map.removeLayer(ooptLabelsLayer);
+      }
+    }
+
+    map.on('zoomend overlayadd overlayremove', updateZoomDependentLabels);
+
+    // Базовые карты: HD спутниковый ландшафт (Google + Esri + Sentinel-2), топография, рельеф, аналитика, зелёный офлайн
+    // crossOrigin: 'anonymous' обязателен из-за заголовка COEP: require-corp от веб-сервера Flet
     const offlineVectorLayer = L.layerGroup();
+    const googleSatLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+      subdomains: '0123',
+      maxZoom: 18,
+      crossOrigin: 'anonymous',
+      attribution: ''
+    });
+    const sentinelLayer = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg', {
+      maxNativeZoom: 14,
+      maxZoom: 18,
+      crossOrigin: 'anonymous',
+      attribution: ''
+    });
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      crossOrigin: 'anonymous',
+      attribution: ''
+    });
+    const topoEsriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      crossOrigin: 'anonymous',
+      attribution: ''
+    });
+    const openTopoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      maxZoom: 17,
+      subdomains: 'abc',
+      crossOrigin: 'anonymous',
+      attribution: ''
+    });
+    const lightAtlasLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 18,
+      subdomains: 'abcd',
+      crossOrigin: 'anonymous',
+      attribution: ''
+    });
+
+    // Каскадный фоллбэк: Google Sat -> Esri Imagery -> Sentinel-2 -> Зелёный офлайн-ландшафт
+    let googleErrors = 0;
+    let esriErrors = 0;
+    let sentinelErrors = 0;
+
+    function showOfflineNotice() {
+      const el = document.getElementById('offlineNoticeBanner');
+      if (!el) return;
+      const isBe = (window.MAP_LANG === 'be');
+      const t = document.getElementById('offlineNoticeTitle');
+      const d = document.getElementById('offlineNoticeText');
+      const b = document.getElementById('offlineRetryBtn');
+      if (t) t.textContent = isBe ? 'Няма падключэння да інтэрнэту.' : 'Нет подключения к интернету.';
+      if (d) d.textContent = isBe
+        ? ' Спадарожнікавыя здымкі недаступныя — уключаны зялёны афлайн-рэжым (межы, гарады, рэкі і ўсе 515 відаў працуюць).'
+        : ' Спутниковые снимки недоступны — включён зелёный офлайн-режим (границы, города, реки и все 515 видов работают).';
+      if (b) b.textContent = isBe ? 'Паўтарыць' : 'Повторить';
+      el.style.display = 'flex';
+    }
+
+    function hideOfflineNotice() {
+      const el = document.getElementById('offlineNoticeBanner');
+      if (el) el.style.display = 'none';
+    }
+
+    function enterOfflineMode(withNotice) {
+      currentBaseMode = 'offline';
+      if (map.hasLayer(googleSatLayer)) map.removeLayer(googleSatLayer);
+      if (map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);
+      if (map.hasLayer(sentinelLayer)) map.removeLayer(sentinelLayer);
+      if (!map.hasLayer(landscapeOverlay)) map.addLayer(landscapeOverlay);
+      if (!map.hasLayer(waterOverlay)) map.addLayer(waterOverlay);
+      applyVectorThemeStyles();
+      if (withNotice) showOfflineNotice();
+    }
+
+    function retryOnlineSatellite() {
+      if (navigator.onLine === false) {
+        showOfflineNotice();
+        return;
+      }
+      googleErrors = 0;
+      esriErrors = 0;
+      sentinelErrors = 0;
+      currentBaseMode = 'satellite';
+      if (map.hasLayer(landscapeOverlay)) map.removeLayer(landscapeOverlay);
+      hideOfflineNotice();
+      if (!map.hasLayer(googleSatLayer)) googleSatLayer.addTo(map);
+      applyVectorThemeStyles();
+    }
+
+    googleSatLayer.on('tileerror', function() {
+      googleErrors++;
+      if (googleErrors === 6 && map.hasLayer(googleSatLayer)) {
+        map.removeLayer(googleSatLayer);
+        satelliteLayer.addTo(map);
+      }
+    });
+    satelliteLayer.on('tileerror', function() {
+      esriErrors++;
+      if (esriErrors === 6 && map.hasLayer(satelliteLayer)) {
+        map.removeLayer(satelliteLayer);
+        sentinelLayer.addTo(map);
+      }
+    });
+    sentinelLayer.on('tileerror', function() {
+      sentinelErrors++;
+      if (sentinelErrors === 6 && map.hasLayer(sentinelLayer) && currentBaseMode !== 'offline') {
+        enterOfflineMode(true);
+      }
+    });
+
+    window.addEventListener('offline', function() {
+      enterOfflineMode(true);
+    });
+    window.addEventListener('online', function() {
+      retryOnlineSatellite();
+    });
 
     const baseLayers = {
-      "Векторная основа (Офлайн)": offlineVectorLayer,
-      "Топографический атлас Беларуси": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 18,
-        attribution: ''
-      }),
-      "Спутниковые снимки (Природные биотопы РБ)": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 18,
-        attribution: ''
-      }),
-      "Светлый аналитический атлас": L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        maxZoom: 18,
-        subdomains: 'abcd',
-        attribution: ''
-      })
+      "Спутниковые снимки (Детальный ландшафт)": googleSatLayer,
+      "Спутник Esri (HD ландшафт РБ)": satelliteLayer,
+      "Космический зелёный ландшафт (Sentinel-2)": sentinelLayer,
+      "Топографический атлас Беларуси": topoEsriLayer,
+      "Топография и рельеф (изогипсы)": openTopoLayer,
+      "Светлый аналитический атлас": lightAtlasLayer,
+      "Зелёная ландшафтная основа (Офлайн)": offlineVectorLayer
     };
 
-    // Подключаем онлайн-тайлы поверх векторной подложки; если сети нет, остаётся чистая карта Беларуси
-    baseLayers["Топографический атлас Беларуси"].addTo(map);
-    // Переключатель слоёв ставим слева сверху (topleft), чтобы он никогда не пересекался с правой панелью
-    L.control.layers(baseLayers, null, { position: 'topleft' }).addTo(map);
+    const overlayLayers = {
+      "Названия областей": oblastLabelsOverlay,
+      "Города Беларуси": citiesOverlay,
+      "Реки и озёра (вектор)": waterOverlay,
+      "Заповедники и ООПТ": ooptOverlay
+    };
+
+    googleSatLayer.addTo(map);
+    map.on('baselayerchange', function(ev) {
+      const n = ev.name || '';
+      if (n.indexOf('Офлайн') !== -1) {
+        currentBaseMode = 'offline';
+        if (!map.hasLayer(landscapeOverlay)) map.addLayer(landscapeOverlay);
+        if (!map.hasLayer(waterOverlay)) map.addLayer(waterOverlay);
+      } else if (n.indexOf('Спутник') !== -1 || n.indexOf('Sentinel') !== -1 || n.indexOf('ландшафт') !== -1) {
+        currentBaseMode = 'satellite';
+        if (map.hasLayer(landscapeOverlay)) map.removeLayer(landscapeOverlay);
+      } else if (n.indexOf('Светлый') !== -1) {
+        currentBaseMode = 'light';
+        if (map.hasLayer(landscapeOverlay)) map.removeLayer(landscapeOverlay);
+      } else if (n.indexOf('рельеф') !== -1) {
+        currentBaseMode = 'relief';
+        if (map.hasLayer(landscapeOverlay)) map.removeLayer(landscapeOverlay);
+      } else {
+        currentBaseMode = 'topo';
+        if (map.hasLayer(landscapeOverlay)) map.removeLayer(landscapeOverlay);
+      }
+      applyVectorThemeStyles();
+    });
+
+    L.control.layers(baseLayers, overlayLayers, { position: 'topleft' }).addTo(map);
 
     let currentRadiusKm = 5;
     let clickCircle = null;
@@ -1683,30 +2615,36 @@
       return R * c;
     }
 
-    // 3. ОТРИСОВКА ЗАПОВЕДНИКОВ И НАЦПАРКОВ (ВСЕГДА ПОДСВЕЧЕНЫ)
-    if (typeof NATIONAL_PARKS !== 'undefined') {
+    // 3. ОТРИСОВКА ЗАПОВЕДНИКОВ И НАЦПАРКОВ (ВСЕГДА В СЛОЕ ООПТ + ПОДПИСИ)
+    function rebuildOoptLayer() {
+      ooptOverlay.clearLayers();
+      ooptLabelsLayer.clearLayers();
+      if (typeof NATIONAL_PARKS === 'undefined') return;
+      const isBe = (window.MAP_LANG === 'be');
+
       NATIONAL_PARKS.forEach(park => {
+        const parkName = isBe && park.name_be ? park.name_be : park.name_ru;
         let layer;
         if (park.polygon && park.polygon.length > 2) {
           layer = L.polygon(park.polygon, {
             color: '#1C4234',
             fillColor: '#1C4234',
-            fillOpacity: 0.14,
-            weight: 1.5,
+            fillOpacity: 0.16,
+            weight: 1.6,
             dashArray: '6, 6'
-          }).addTo(map);
+          }).addTo(ooptOverlay);
         } else {
           layer = L.circle(park.center, {
             radius: Math.sqrt(park.area_sq_km) * 350,
             color: '#1C4234',
             fillColor: '#1C4234',
-            fillOpacity: 0.14,
-            weight: 1.5,
+            fillOpacity: 0.16,
+            weight: 1.6,
             dashArray: '6, 6'
-          }).addTo(map);
+          }).addTo(ooptOverlay);
         }
 
-        layer.bindTooltip(park.name_ru, {
+        layer.bindTooltip(parkName, {
           sticky: true,
           direction: 'top'
         });
@@ -1723,8 +2661,27 @@
             ">Просканировать этот парк →</button>
           </div>
         `);
+
+        if (park.center) {
+          const shortName = parkName.replace(/^Национальный парк\s+|^Нацыянальны парк\s+|^Биосферный заповедник\s+/i, '');
+          L.marker(park.center, {
+            pane: 'belarusLabelsPane',
+            interactive: false,
+            icon: L.divIcon({
+              className: 'map-text-label',
+              html: `<span class="oopt-label-badge">${shortName}</span>`,
+              iconSize: [140, 20],
+              iconAnchor: [70, 10]
+            })
+          }).addTo(ooptLabelsLayer);
+        }
       });
     }
+
+    rebuildInformationalLayers();
+    rebuildOoptLayer();
+    applyVectorThemeStyles();
+    updateZoomDependentLabels();
 
     // 4. МАРКЕРЫ РЕДКИХ ВИДОВ И СИСТЕМА ФИЛЬТРАЦИИ
     const speciesMarkers = [];
@@ -1775,7 +2732,7 @@
           marker.bindPopup(`
             <div style="width: 220px; font-family: sans-serif;">
               <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" style="width: 100%; height: 110px; object-fit: cover; border-radius: 8px; margin-bottom: 6px;" />
-              <b style="font-size: 14px; color: #0F172A;">${sp.name_ru}</b><br/>
+              <b style="font-size: 14px; color: var(--text-primary);">${getSpName(sp)}</b><br/>
               <span style="font-size: 11px; font-style: italic; color: #64748B;">${sp.name_lat}</span><br/>
               <span style="display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: ${catColor}; color: white; font-size: 10px; font-weight: bold;">
                 Категория ${sp.category}
@@ -1949,9 +2906,9 @@
           html += `
             <div class="dropdown-item ${isSelected ? 'selected' : ''}" onclick="selectSpecies('${sp.id}')">
               <div class="dropdown-item-left">
-                <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="dropdown-thumb" alt="${sp.name_ru}" />
+                <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="dropdown-thumb" alt="${getSpName(sp)}" />
                 <div class="dropdown-text-group">
-                  <span class="dropdown-sp-title">${sp.name_ru}</span>
+                  <span class="dropdown-sp-title">${getSpName(sp)}</span>
                   <span class="dropdown-sp-sub">${sp.name_lat}</span>
                 </div>
               </div>
@@ -1986,9 +2943,9 @@
         if (sp) {
           const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
           triggerContent.innerHTML = `
-            <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="trigger-thumb" alt="${sp.name_ru}" />
+            <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="trigger-thumb" alt="${getSpName(sp)}" />
             <div class="trigger-label-group">
-              <span class="trigger-label-title">${sp.name_ru}</span>
+              <span class="trigger-label-title">${getSpName(sp)}</span>
               <span class="trigger-label-sub">${sp.name_lat}</span>
             </div>
             <span class="trigger-badge" style="background: ${catColor};">Кат. ${sp.category}</span>
@@ -2122,7 +3079,9 @@
     // 5. РАДИУСНЫЙ АНАЛИЗ + РАСПОЗНАВАНИЕ РАЙОНА И НАСЕЛЕННОГО ПУНКТА
     map.on('click', function(e) {
       performRadiusSearch(e.latlng.lat, e.latlng.lng);
-      openSidebar(); // Открываем правую панель при клике
+      if (window.innerWidth >= 768) {
+        openSidebar(); // На ПК открываем правую панель, на мобильном показываем компактную плашку
+      }
     });
 
     async function performRadiusSearch(lat, lng) {
@@ -2168,7 +3127,7 @@
         if (currentFilters.category !== 'all' && sp.category !== currentFilters.category) return;
 
         const dist = calculateDistanceKm(lat, lng, item.lat, item.lon);
-        if (dist <= currentRadiusKm * 2.2 && !checkedIds.has(item.species.id)) {
+        if (dist <= currentRadiusKm && !checkedIds.has(item.species.id)) {
           checkedIds.add(item.species.id);
           foundSpecies.push({
             species: item.species,
@@ -2183,17 +3142,29 @@
       listContainer.innerHTML = '';
 
       const countBadge = document.getElementById('districtCountBadge');
+      const isBe = (window.MAP_LANG === 'be');
       countBadge.style.display = 'inline-block';
-      countBadge.textContent = `В радиусе ${currentRadiusKm} км: ${foundSpecies.length} видов`;
+      countBadge.textContent = isBe
+        ? `У радыусе ${currentRadiusKm} км: ${foundSpecies.length} відаў`
+        : `В радиусе ${currentRadiusKm} км: ${foundSpecies.length} видов`;
+
+      const mobileToast = document.getElementById('mobileRadiusToast');
+      if (mobileToast && window.innerWidth < 768 && document.getElementById('filterSidebar').classList.contains('collapsed')) {
+        const toastTxt = document.getElementById('mobileRadiusToastText');
+        const toastBtn = document.getElementById('mobileRadiusToastBtn');
+        if (toastTxt) toastTxt.textContent = countBadge.textContent;
+        if (toastBtn) toastBtn.textContent = isBe ? 'Паказаць' : 'Показать';
+        mobileToast.style.display = 'flex';
+      }
 
       if (foundSpecies.length === 0) {
         listContainer.innerHTML = `
-          <div style="text-align: center; padding: 24px 8px; color: #64748B;">
-            <div style="width: 40px; height: 40px; margin: 0 auto 10px auto; border-radius: 50%; background: #F1F5F9; display: flex; align-items: center; justify-content: center; color: #94A3B8;">
+          <div style="text-align: center; padding: 24px 8px; color: var(--text-secondary);">
+            <div style="width: 40px; height: 40px; margin: 0 auto 10px auto; border-radius: 50%; background: var(--surface-card); display: flex; align-items: center; justify-content: center; color: var(--text-secondary);">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
-            <b style="color: #0F172A; font-size: 13px;">Редких видов в этом радиусе не зафиксировано</b>
-            <p style="font-size: 11px; margin-top: 4px;">Увеличьте радиус до 15 или 30 км выше, либо кликните ближе к заповедникам.</p>
+            <b style="color: var(--text-primary); font-size: 13px;">${isBe ? 'Рэдкіх відаў у гэтым радыусе не зафіксавана' : 'Редких видов в этом радиусе не зафиксировано'}</b>
+            <p style="font-size: 11px; margin-top: 4px;">${isBe ? 'Павялічце радыус да 15 ці 30 км вышэй, альбо клікніце бліжэй да запаведнікаў.' : 'Увеличьте радиус до 15 или 30 км выше, либо кликните ближе к заповедникам.'}</p>
           </div>
         `;
       } else {
@@ -2209,7 +3180,7 @@
           card.innerHTML = `
             <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="species-thumb" />
             <div class="species-info">
-              <div class="species-name">${sp.name_ru}</div>
+              <div class="species-name">${getSpName(sp)}</div>
               <div class="species-lat">${sp.name_lat}</div>
               <div class="badge-row">
                 <span class="cat-badge" style="background: ${catColor};">Кат. ${sp.category}</span>
@@ -2230,8 +3201,14 @@
       }
 
       try {
+        const controller = new AbortController();
+        const timerId = setTimeout(() => controller.abort(), 2500);
         const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=11&polygon_geojson=1&addressdetails=1&accept-language=ru,be`;
-        const res = await fetch(url, { headers: { 'User-Agent': 'RedBookBelarusGIS/1.0' } });
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'RedBookBelarusGIS/1.0' },
+          signal: controller.signal
+        });
+        clearTimeout(timerId);
         const data = await res.json();
 
         const addr = data.address || {};
@@ -2258,8 +3235,12 @@
           }).addTo(map);
         }
       } catch (err) {
-        document.getElementById('districtTitle').textContent = 'Природный биотоп Беларуси';
-        document.getElementById('districtSub').textContent = `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        const isBe = (window.MAP_LANG === 'be');
+        document.getElementById('districtTitle').textContent = isBe ? 'Прыродны біятоп Беларусі' : 'Природный биотоп Беларуси';
+        const offlineNote = (navigator.onLine === false || currentBaseMode === 'offline')
+          ? (isBe ? 'Афлайн-рэжым (няма інтэрнэту) • ' : 'Офлайн-режим (нет интернета) • ')
+          : '';
+        document.getElementById('districtSub').textContent = `${offlineNote}GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
       }
     }
 
@@ -2274,6 +3255,8 @@
       document.getElementById('districtSub').textContent = 'Выделится район и найдутся редкие виды';
       document.getElementById('districtCountBadge').style.display = 'none';
       document.getElementById('speciesResultsList').innerHTML = '';
+      const mobileToast = document.getElementById('mobileRadiusToast');
+      if (mobileToast) mobileToast.style.display = 'none';
     }
 
     // УПРАВЛЕНИЕ БОКОВОЙ ПАНЕЛЬЮ (СВОРАЧИВАНИЕ ПО СТРЕЛКЕ / ВОЗВРАТ ПО КНОПКЕ)
@@ -2287,6 +3270,16 @@
       document.getElementById('filterSidebar').classList.remove('collapsed');
       document.getElementById('reopenSidebarBtn').classList.remove('visible');
       document.body.classList.remove('sidebar-collapsed');
+      const mobileToast = document.getElementById('mobileRadiusToast');
+      if (mobileToast) mobileToast.style.display = 'none';
+    }
+
+    function openMobileAnalysisSheet() {
+      openSidebar();
+      const analysisEl = document.getElementById('analysisContainer');
+      if (analysisEl && typeof analysisEl.scrollIntoView === 'function') {
+        setTimeout(() => analysisEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      }
     }
 
     function toggleSidebar() {
@@ -2325,7 +3318,7 @@
       if (!backdrop) return;
 
       document.getElementById('modalImg').src = resolveImageUrl(sp.image_url);
-      document.getElementById('modalNameRu').textContent = sp.name_ru;
+      document.getElementById('modalNameRu').textContent = getSpName(sp);
       document.getElementById('modalNameLat').textContent = sp.name_lat;
 
       const catBadge = document.getElementById('modalCatBadge');
@@ -2354,19 +3347,6 @@
         lookAlikeBlock.style.display = 'none';
       }
 
-      const audioBlock = document.getElementById('modalAudioBlock');
-      const audioPlayer = document.getElementById('modalAudioPlayer');
-      if (sp.sound_url) {
-        audioBlock.style.display = 'block';
-        audioPlayer.src = sp.sound_url;
-      } else {
-        audioBlock.style.display = 'none';
-        if (audioPlayer) {
-          audioPlayer.pause();
-          audioPlayer.src = '';
-        }
-      }
-
       const flyBtn = document.getElementById('modalFlyToBtn');
       flyBtn.onclick = () => {
         closeSpeciesModal();
@@ -2381,8 +3361,6 @@
     function closeSpeciesModal() {
       const backdrop = document.getElementById('speciesModalBackdrop');
       if (backdrop) backdrop.classList.remove('active');
-      const audioPlayer = document.getElementById('modalAudioPlayer');
-      if (audioPlayer) audioPlayer.pause();
     }
 
     function handleBackdropClick(e) {
@@ -2432,9 +3410,66 @@
       if (subEl) subEl.textContent = `${allCount} видов, редакция 2025`;
     }
 
+    function getSpName(sp) {
+      if (!sp) return '';
+      return (window.MAP_LANG === 'be' && sp.name_be) ? sp.name_be : (sp.name_ru || '');
+    }
+
+    function applyMapUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const themeParam = params.get('theme');
+      const langParam = params.get('lang');
+      const speciesParam = params.get('species');
+      const offlineParam = params.get('offline');
+      const embeddedParam = params.get('embedded');
+
+      if (embeddedParam === '1') {
+        document.body.classList.add('embedded-webview');
+      }
+      if (window.innerWidth < 768) {
+        closeSidebar();
+      }
+
+      window.MAP_LANG = (langParam === 'be') ? 'be' : 'ru';
+      if (themeParam === 'dark') {
+        document.body.setAttribute('data-theme', 'dark');
+        const tBtn = document.getElementById('themeToggleBtn');
+        if (tBtn) tBtn.textContent = (window.MAP_LANG === 'be') ? 'Светлая тэма' : 'Светлая тема';
+      }
+      if (offlineParam === '1' || navigator.onLine === false) {
+        enterOfflineMode(true);
+      } else {
+        applyVectorThemeStyles();
+      }
+
+      if (window.MAP_LANG === 'be') {
+        document.documentElement.lang = 'be';
+        document.title = 'Інтэрактыўная ГІС-карта Чырвонай кнігі Беларусі';
+        const brandSpan = document.querySelector('.brand-title span');
+        if (brandSpan) brandSpan.textContent = 'Чырвоная кніга Беларусі • ГІС-Атлас';
+        const filterBtn = document.getElementById('topFilterBtnText');
+        if (filterBtn) filterBtn.textContent = 'Фільтры і пошук';
+        const sidebarTitle = document.querySelector('.sidebar-header-title');
+        if (sidebarTitle) sidebarTitle.textContent = 'Фільтры';
+        const searchInput = document.getElementById('speciesSearchInput');
+        if (searchInput) searchInput.placeholder = 'Пошук віду па назве або латыні...';
+        rebuildInformationalLayers();
+        rebuildOoptLayer();
+        updateZoomDependentLabels();
+        renderSpeciesDropdown();
+        applyFilters();
+      }
+
+      if (speciesParam && uniqueSpeciesMap.has(speciesParam)) {
+        selectSpecies(speciesParam);
+        openSpeciesPassport(speciesParam);
+      }
+    }
+
     updateSidebarCounts();
     initSpeciesCombobox();
     applyFilters();
+    applyMapUrlParams();
 
     setTimeout(() => {
       const hb = document.getElementById('hintBanner');

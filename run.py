@@ -78,13 +78,13 @@ def start_app(is_web: bool = False):
         no_browser = "--no-browser" in sys.argv or "-n" in sys.argv
 
         print(f"\n========================================================")
-        print(f"🌿 [WEB/PWA] Красная книга Беларуси успешно запущена:")
-        print(f"   💻 Компьютер (браузер):     http://localhost:{port}")
-        print(f"   📱 Смартфон (Wi-Fi):        http://{local_ip}:{port}")
+        print(f"[WEB/PWA] Красная книга Беларуси успешно запущена:")
+        print(f"   Компьютер (браузер):     http://localhost:{port}")
+        print(f"   Смартфон (Wi-Fi):        http://{local_ip}:{port}")
         if no_browser:
-            print(f"   ℹ️ Автооткрытие браузера отключено (--no-browser)")
+            print(f"   Автооткрытие браузера отключено (--no-browser)")
         else:
-            print(f"   🌐 Открываем http://localhost:{port} в браузере...")
+            print(f"   Открываем http://localhost:{port} в браузере...")
         print(f"========================================================\n")
 
         app_runner(
@@ -96,7 +96,7 @@ def start_app(is_web: bool = False):
         )
     else:
         print("\n========================================================")
-        print("💻 [DESKTOP] Запуск «Красной книги Беларуси» в окне Windows...")
+        print("[DESKTOP] Запуск «Красной книги Беларуси» в окне Windows...")
         print("   (Для запуска в веб/на смартфоне используйте: python run.py --web)")
         print("========================================================\n")
         app_runner(main, view=ft.AppView.FLET_APP, assets_dir=assets_path)

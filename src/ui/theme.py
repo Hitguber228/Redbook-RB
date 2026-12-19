@@ -17,6 +17,9 @@ class Radius:
 class Fonts:
     SERIF = "Literata"
     SANS = "Golos Text"
+    SANS_400 = "Golos Text"
+    SANS_500 = "Golos Text Medium"
+    SANS_600 = "Golos Text SemiBold"
 
 
 LIGHT_TOKENS: Dict[str, Any] = {
@@ -31,11 +34,11 @@ LIGHT_TOKENS: Dict[str, Any] = {
     "text_secondary": "#55645C",
     "primary": "#1C4234",
     "on_primary": "#EEF3EA",
+    "on_primary_muted": "#A9C4B6",
     "primary_container": "#CFDFD3",
     "accent_crimson": "#A8243A",
     "accent_amber": "#B7791F",
     "accent_slate": "#35596B",
-    "accent_voice": "#5E8599",
     "accent_earth": "#6F5A45",
     "warn_bg": "#F4E9CF",
     "warn_border": "#B7791F",
@@ -73,11 +76,11 @@ DARK_TOKENS: Dict[str, Any] = {
     "text_secondary": "#9BAAA1",
     "primary": "#7CC4A4",
     "on_primary": "#0A1A13",
+    "on_primary_muted": "#2F5A47",
     "primary_container": "#234637",
     "accent_crimson": "#E4808F",
     "accent_amber": "#E2AE55",
     "accent_slate": "#86AFC2",
-    "accent_voice": "#A8C6D6",
     "accent_earth": "#BFA68A",
     "warn_bg": "#2B2414",
     "warn_border": "#E2AE55",
@@ -135,49 +138,14 @@ def get_elevated_shadow(is_dark: bool = False) -> List[ft.BoxShadow]:
     ]
 
 
-def get_card_shadow(is_dark: bool = False, hovered: bool = False) -> Optional[List[ft.BoxShadow]]:
-    """В v2 карточки плоские: без тени в покое и без подъёма при hover."""
-    return None
-
-
 def get_card_border(
     is_dark: bool = False,
     hovered: bool = False,
-    accent_color: Optional[str] = None,
 ) -> ft.Border:
     tokens = get_tokens(is_dark)
     if hovered:
         return ft.Border.all(1, ft.Colors.with_opacity(0.45, tokens["primary"]))
     return ft.Border.all(1, tokens["border_subtle"])
-
-
-class AppColors:
-    PRIMARY = LIGHT_TOKENS["primary"]
-    PRIMARY_LIGHT = "#2B5E4A"
-    PRIMARY_CONTAINER = LIGHT_TOKENS["primary_container"]
-    SECONDARY = "#CFDFD3"
-
-    BG_LIGHT = LIGHT_TOKENS["bg_canvas"]
-    BG_DARK = DARK_TOKENS["bg_canvas"]
-    SURFACE_LIGHT = LIGHT_TOKENS["surface_card"]
-    SURFACE_DARK = DARK_TOKENS["surface_card"]
-
-    TEXT_MAIN_LIGHT = LIGHT_TOKENS["text_primary"]
-    TEXT_MUTED_LIGHT = LIGHT_TOKENS["text_secondary"]
-    TEXT_MAIN_DARK = DARK_TOKENS["text_primary"]
-    TEXT_MUTED_DARK = DARK_TOKENS["text_secondary"]
-
-    CRIMSON = LIGHT_TOKENS["accent_crimson"]
-    AMBER = LIGHT_TOKENS["accent_amber"]
-    SLATE = LIGHT_TOKENS["accent_slate"]
-    EARTH = LIGHT_TOKENS["accent_earth"]
-
-    CAT_I = LIGHT_TOKENS["cat_i"]
-    CAT_II = LIGHT_TOKENS["cat_ii"]
-    CAT_III = LIGHT_TOKENS["cat_iii"]
-    CAT_IV = LIGHT_TOKENS["cat_iv"]
-
-    BORDER_COLOR = LIGHT_TOKENS["border_subtle"]
 
 
 def get_category_color(cat: str, is_dark: bool = False) -> str:
