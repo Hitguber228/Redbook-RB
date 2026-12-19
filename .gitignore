@@ -5,9 +5,11 @@ __pycache__/
 *.so
 .Python
 .pytest_cache/
+# Build & release artifacts
 build/
-develop-eggs/
 dist/
+dist_win/
+*.spec
 downloads/
 eggs/
 .eggs/
@@ -36,8 +38,10 @@ flet_build/
 *.sqlite3
 # Keep our seed database or auto-generated db template, ignore local cache
 
-# Temporary uploads
+# Temporary & local user data
 assets/uploads/
+assets/ai/field_photos/
+observation_photos/
 *.tmp
 
 .vscode/

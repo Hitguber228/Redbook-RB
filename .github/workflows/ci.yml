@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest & map JS check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run test suite
+        run: python -m pytest -v
+
+      - name: Validate inline GIS map JavaScript
+        run: |
+          python -c "import re, subprocess, tempfile, os; html = open('assets/map/index.html', encoding='utf-8').read(); scripts = re.findall(r'<script>(.*?)</script>', html, re.S); assert len(scripts) == 1, f'Expected 1 inline script, found {len(scripts)}'; f = tempfile.NamedTemporaryFile('w', suffix='.js', encoding='utf-8', delete=False); f.write(scripts[0]); f.close(); r = subprocess.run(['node', '--check', f.name]); os.unlink(f.name); raise SystemExit(r.returncode)"
