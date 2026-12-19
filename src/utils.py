@@ -216,19 +216,18 @@ def get_observation_photos_dir() -> str:
 def load_image_src(path_or_url: Optional[str]) -> Union[str, bytes]:
     """
     Преобразует локальный путь вне assets/ в bytes для корректного рендера ft.Image
-    одновременно на Desktop, в Web-режиме (--web) и на Android/iOS.
+    одновременно на Desktop, в Web-режиме (--web) и на Android/iOS (включая POSIX-пути вида /data/...).
     Пути внутри assets ('/images/...') и URL оставляет строками.
     """
     if not path_or_url:
         return ""
     if (
-        path_or_url.startswith("/")
-        or path_or_url.startswith("http://")
+        path_or_url.startswith("http://")
         or path_or_url.startswith("https://")
         or path_or_url.startswith("data:")
     ):
         return path_or_url
-    if os.path.exists(path_or_url):
+    if os.path.isfile(path_or_url):
         try:
             with open(path_or_url, "rb") as f:
                 return f.read()
@@ -261,13 +260,12 @@ def load_thumbnail_src(path_or_url: Optional[str], max_side: int = 180) -> Union
     if not path_or_url:
         return ""
     if (
-        path_or_url.startswith("/")
-        or path_or_url.startswith("http://")
+        path_or_url.startswith("http://")
         or path_or_url.startswith("https://")
         or path_or_url.startswith("data:")
     ):
         return path_or_url
-    if os.path.exists(path_or_url):
+    if os.path.isfile(path_or_url):
         try:
             abs_p = os.path.abspath(path_or_url)
             st = os.stat(abs_p)
