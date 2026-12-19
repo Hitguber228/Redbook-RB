@@ -45,8 +45,13 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $notesFile = "docs\RELEASE_NOTES_v1.0.0.md"
-$existing = gh release view $Tag --repo $Repo 2>$null
-if ($LASTEXITCODE -eq 0) {
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+gh release view $Tag --repo $Repo *> $null
+$releaseExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+
+if ($releaseExists) {
     Write-Host "Релиз $Tag уже существует — обновляю описание и загружаю ассеты..." -ForegroundColor Yellow
     gh release edit $Tag --repo $Repo --title "RedBook Belarus $Tag — Windows, Android & Emulator" --notes-file $notesFile
     gh release upload $Tag @assets --repo $Repo --clobber
