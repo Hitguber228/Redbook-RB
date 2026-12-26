@@ -145,3 +145,64 @@ def test_bookmark_sync_between_detail_and_catalog(monkeypatch, tmp_path):
 
     # Закэшированный CatalogView уже синхронизирован!
     assert "Найдено 1" in cat_view.count_text.value
+
+
+def test_windows_desktop_uses_embedded_map_without_browser(monkeypatch):
+    """На Windows Desktop ГИС-карта открывается внутри приложения (WebView2), без запуска браузера."""
+    from src import main as main_mod
+    from src.services import desktop_map_host as dmh_mod
+
+    hide_calls = []
+    show_calls = []
+    browser_calls = []
+
+    monkeypatch.setattr(dmh_mod.desktop_map_host, "is_available", lambda: True)
+    monkeypatch.setattr(
+        dmh_mod.desktop_map_host,
+        "show",
+        lambda url, top_inset_dp=110.0, bottom_inset_dp=72.0, on_escape=None: show_calls.append(
+            (url, top_inset_dp, bottom_inset_dp)
+        )
+        or True,
+    )
+    monkeypatch.setattr(dmh_mod.desktop_map_host, "hide", lambda: hide_calls.append(True))
+    monkeypatch.setattr(main_mod, "open_target", lambda *args, **kwargs: browser_calls.append(args))
+
+    page = _FakePage(width=1280.0, platform=ft.PagePlatform.WINDOWS)
+    app = RedBookApp(page)
+
+    app._select_nav_index(1)
+    app._open_map("/map/index.html?theme=light&lang=ru")
+
+    assert browser_calls == []
+    assert isinstance(app.current_view_instance, EmbeddedMapView)
+    assert app.current_view_instance.use_desktop_host is True
+    assert "embedded=1" in app.current_view_instance.url
+
+    # Переключение языка и темы сохраняет встроенную карту и мгновенно обновляет состояние
+    first_view = app.current_view_instance
+    app._set_language("be")
+    assert app.current_view_instance is first_view
+    assert "lang=be" in first_view.url
+    assert any("lang=be" in c[0] for c in show_calls)
+
+    app._toggle_theme(None)
+    assert app.current_view_instance is first_view
+    assert "theme=dark" in first_view.url
+
+    # Нажатие 'Назад' / Escape скрывает хост WebView2
+    assert app.handle_back_action() is True
+    assert app._embedded_map_path is None
+    assert len(hide_calls) >= 1
+
+
+def test_compute_docked_rect_dpi_scaling():
+    """Проверяет расчёт прямоугольника встроенной карты при масштабировании Windows 100%/125%/150%."""
+    from src.services.desktop_map_host import compute_docked_rect
+
+    # 100% DPI (96)
+    assert compute_docked_rect(100, 50, 1280, 720, 110, 72, dpi=96) == (100, 160, 1280, 538)
+    # 125% DPI (120)
+    assert compute_docked_rect(0, 0, 1600, 900, 110, 72, dpi=120) == (0, 138, 1600, 672)
+    # 150% DPI (144)
+    assert compute_docked_rect(20, 10, 1920, 1080, 110, 72, dpi=144) == (20, 175, 1920, 807)

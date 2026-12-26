@@ -15,8 +15,8 @@
 # 1. Подготовка чистого зеркала проекта
 robocopy "." "C:\dev\redbook" /MIR /XD .git .pytest_cache build dist dist_win tests docs scripts observation_photos packaging __pycache__ uploads field_photos /XF run.py README.md ROADMAP.md field_observations_report.csv *.docx *.spec
 
-# 2. Установка PyInstaller (в том же Python, где установлен Flet)
-python -m pip install --upgrade pyinstaller
+# 2. Установка PyInstaller и pywebview (в том же Python, где установлен Flet)
+python -m pip install --upgrade pyinstaller pywebview
 
 # 3. Сборка автономного EXE
 cd C:\dev\redbook
@@ -34,6 +34,9 @@ flet pack main.py `
   --company-name "Redbook RB" `
   --copyright "2026" `
   --pyinstaller-build-args=--collect-all=onnxruntime `
+  --pyinstaller-build-args=--collect-all=webview `
+  --pyinstaller-build-args=--collect-all=pythonnet `
+  --pyinstaller-build-args=--collect-all=clr_loader `
   --pyinstaller-build-args=--clean `
   --yes
 ```

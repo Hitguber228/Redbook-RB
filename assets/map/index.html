@@ -2194,19 +2194,24 @@
 
       document.body.classList.toggle('map-satellite-mode', isSat);
 
-      if (oblastsLayer) {
-        oblastsLayer.eachLayer(layer => {
-          const iso = layer.feature && layer.feature.properties ? layer.feature.properties.shapeISO : '';
-          const meta = OBLAST_INFO[iso];
-          const fillHex = meta ? (dark ? meta.darkFill : meta.lightFill) : (dark ? '#16201A' : '#F1F3EA');
-          layer.setStyle({
-            fillColor: fillHex,
-            fillOpacity: isOffline ? 0.92 : (isSat ? 0.03 : 0.05),
-            color: isSat ? 'rgba(255,255,255,0.58)' : (dark ? '#4B6356' : '#6A7F72'),
-            weight: isOffline ? 1.4 : 1.5,
-            dashArray: isOffline ? null : '4, 3'
-          });
+      function styleOblastLayer(layer) {
+        const iso = layer.feature && layer.feature.properties ? layer.feature.properties.shapeISO : '';
+        const meta = OBLAST_INFO[iso];
+        const dark = isDarkThemeActive();
+        const isOffline = (currentBaseMode === 'offline');
+        const isSat = (currentBaseMode === 'satellite');
+        const fillHex = meta ? (dark ? meta.darkFill : meta.lightFill) : (dark ? '#16201A' : '#F1F3EA');
+        layer.setStyle({
+          fillColor: fillHex,
+          fillOpacity: isOffline ? 0.92 : (isSat ? 0.03 : 0.05),
+          color: isSat ? 'rgba(255,255,255,0.58)' : (dark ? '#4B6356' : '#6A7F72'),
+          weight: isOffline ? 1.4 : 1.5,
+          dashArray: isOffline ? null : '4, 3'
         });
+      }
+
+      if (oblastsLayer) {
+        oblastsLayer.eachLayer(styleOblastLayer);
       }
       if (stateLayer) {
         stateLayer.setStyle({
@@ -2261,7 +2266,19 @@
             });
           });
           layer.on('mouseout', function() {
-            applyVectorThemeStyles();
+            const iso = feature.properties ? feature.properties.shapeISO : '';
+            const meta = OBLAST_INFO[iso];
+            const dark = isDarkThemeActive();
+            const isOffline = (currentBaseMode === 'offline');
+            const isSat = (currentBaseMode === 'satellite');
+            const fillHex = meta ? (dark ? meta.darkFill : meta.lightFill) : (dark ? '#16201A' : '#F1F3EA');
+            layer.setStyle({
+              fillColor: fillHex,
+              fillOpacity: isOffline ? 0.92 : (isSat ? 0.03 : 0.05),
+              color: isSat ? 'rgba(255,255,255,0.58)' : (dark ? '#4B6356' : '#6A7F72'),
+              weight: isOffline ? 1.4 : 1.5,
+              dashArray: isOffline ? null : '4, 3'
+            });
           });
           layer.on('click', function(ev) {
             if (ev && ev.latlng) {
@@ -2431,34 +2448,46 @@
     const googleSatLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
       subdomains: '0123',
       maxZoom: 18,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: 'anonymous',
       attribution: ''
     });
     const sentinelLayer = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg', {
       maxNativeZoom: 14,
       maxZoom: 18,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: 'anonymous',
       attribution: ''
     });
     const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 18,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: 'anonymous',
       attribution: ''
     });
     const topoEsriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 18,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: 'anonymous',
       attribution: ''
     });
     const openTopoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
       maxZoom: 17,
       subdomains: 'abc',
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: 'anonymous',
       attribution: ''
     });
     const lightAtlasLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
       maxZoom: 18,
       subdomains: 'abcd',
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: 'anonymous',
       attribution: ''
     });
@@ -2683,9 +2712,67 @@
     applyVectorThemeStyles();
     updateZoomDependentLabels();
 
-    // 4. МАРКЕРЫ РЕДКИХ ВИДОВ И СИСТЕМА ФИЛЬТРАЦИИ
+    // 4. МАРКЕРЫ РЕДКИХ ВИДОВ (единый Canvas-рендерер вместо 1200+ DOM-узлов) И ФИЛЬТРАЦИЯ
     const speciesMarkers = [];
     const uniqueSpeciesMap = new Map();
+    const speciesLayerGroup = L.layerGroup().addTo(map);
+    const sharedSpeciesPopup = L.popup({ maxWidth: 260 });
+
+    const speciesCanvasRenderer = L.canvas({ pane: 'markerPane', padding: 0.5 });
+    const origUpdateCircle = speciesCanvasRenderer._updateCircle.bind(speciesCanvasRenderer);
+    speciesCanvasRenderer._updateCircle = function(layer) {
+      if (!layer.options || !layer.options.speciesCategory) {
+        origUpdateCircle(layer);
+        return;
+      }
+      if (!this._drawing || layer._empty()) return;
+      const pt = layer._point;
+      const ctx = this._ctx;
+      const r = Math.max(Math.round(layer._radius), 1);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2, false);
+      ctx.shadowColor = 'rgba(0,0,0,0.32)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1.5;
+      ctx.fillStyle = layer.options.fillColor || '#2D6A4F';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2, false);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(layer.options.speciesCategory, pt.x, pt.y + 0.5);
+    };
+
+    function buildSpeciesPopupHtml(sp) {
+      const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
+      const isBe = (window.MAP_LANG === 'be');
+      const catLabel = isBe ? `Катэгорыя ${sp.category}` : `Категория ${sp.category}`;
+      const btnLabel = isBe ? 'Адкрыць пашпарт віду →' : 'Открыть паспорт вида →';
+      return `
+        <div style="width: 220px; font-family: sans-serif;">
+          <img loading="lazy" decoding="async" src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" style="width: 100%; height: 110px; object-fit: cover; border-radius: 8px; margin-bottom: 6px;" />
+          <b style="font-size: 14px; color: var(--text-primary);">${getSpName(sp)}</b><br/>
+          <span style="font-size: 11px; font-style: italic; color: #64748B;">${sp.name_lat}</span><br/>
+          <span style="display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: ${catColor}; color: white; font-size: 10px; font-weight: bold;">
+            ${catLabel}
+          </span>
+          <p style="font-size: 11px; margin-top: 6px; color: #334155;">${sp.habitat || ''}</p>
+          <button onclick="openSpeciesPassport('${sp.id}')" style="
+            margin-top: 8px; width: 100%; background: #2D6A4F; color: white; border: none; padding: 6px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer;
+          ">${btnLabel}</button>
+        </div>
+      `;
+    }
 
     let currentFilters = {
       speciesId: 'all',
@@ -2700,69 +2787,67 @@
         }
 
         if (!sp.coordinates) return;
+        const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
 
         sp.coordinates.forEach(coord => {
-          const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
-          const iconHtml = `
-            <div style="
-              background: ${catColor};
-              width: 24px;
-              height: 24px;
-              border-radius: 50%;
-              border: 2px solid white;
-              box-shadow: 0 2px 6px rgba(0,0,0,0.35);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              color: white;
-              font-weight: 800;
-              font-size: 11px;
-            ">${sp.category}</div>
-          `;
-
-          const customIcon = L.divIcon({
-            html: iconHtml,
-            className: 'custom-species-pin',
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
+          const marker = L.circleMarker([coord[0], coord[1]], {
+            renderer: speciesCanvasRenderer,
+            radius: 12,
+            fillColor: catColor,
+            fillOpacity: 1,
+            color: '#FFFFFF',
+            weight: 2,
+            speciesCategory: sp.category,
+            interactive: true
           });
 
-          const marker = L.marker([coord[0], coord[1]], { icon: customIcon }).addTo(map);
-
-          marker.bindPopup(`
-            <div style="width: 220px; font-family: sans-serif;">
-              <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" style="width: 100%; height: 110px; object-fit: cover; border-radius: 8px; margin-bottom: 6px;" />
-              <b style="font-size: 14px; color: var(--text-primary);">${getSpName(sp)}</b><br/>
-              <span style="font-size: 11px; font-style: italic; color: #64748B;">${sp.name_lat}</span><br/>
-              <span style="display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: ${catColor}; color: white; font-size: 10px; font-weight: bold;">
-                Категория ${sp.category}
-              </span>
-              <p style="font-size: 11px; margin-top: 6px; color: #334155;">${sp.habitat}</p>
-              <button onclick="openSpeciesPassport('${sp.id}')" style="
-                margin-top: 8px; width: 100%; background: #2D6A4F; color: white; border: none; padding: 6px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer;
-              ">Открыть паспорт вида →</button>
-            </div>
-          `);
+          marker.on('click', function(ev) {
+            if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev);
+            sharedSpeciesPopup
+              .setLatLng([coord[0], coord[1]])
+              .setContent(buildSpeciesPopupHtml(sp))
+              .openOn(map);
+          });
 
           speciesMarkers.push({
             marker: marker,
             species: sp,
             lat: coord[0],
-            lon: coord[1]
+            lon: coord[1],
+            visible: false
           });
         });
       });
     }
 
-    // 4.1. Кастомный красивый выпадающий список видов с живым поиском
+    // 4.1. Кастомный выпадающий список видов с кэшем, debounce и ленивым рендером
     let speciesSearchQuery = '';
+    let sortedSpeciesCache = [];
+    let dropdownFilteredItems = [];
+    let dropdownRenderedCount = 0;
+    let dropdownSearchTimer = null;
+    let radiusUpdateTimer = null;
+    let radiusRenderedLimit = 40;
+    let lastRadiusCoords = null;
+    const DROPDOWN_BATCH = 60;
+    const RADIUS_BATCH = 40;
+
+    function rebuildSpeciesSearchCache() {
+      sortedSpeciesCache = Array.from(uniqueSpeciesMap.values())
+        .sort((a, b) => (getSpName(a) || '').localeCompare(getSpName(b) || '', window.MAP_LANG === 'be' ? 'be' : 'ru'))
+        .map(sp => ({
+          sp: sp,
+          searchText: `${sp.name_ru || ''} ${sp.name_be || ''} ${sp.name_lat || ''}`.toLowerCase()
+        }));
+    }
 
     function updateFilterCounts() {
+      if (typeof REDBOOK_SPECIES === 'undefined') return;
       const total = uniqueSpeciesMap.size;
       let animalsCount = 0;
       let plantsCount = 0;
       let fungiCount = 0;
-      let catCounts = { 'I': 0, 'II': 0, 'III': 0, 'IV': 0 };
+      const catCounts = { 'I': 0, 'II': 0, 'III': 0, 'IV': 0 };
 
       uniqueSpeciesMap.forEach(sp => {
         if (sp.kingdom === 'animals') animalsCount++;
@@ -2774,15 +2859,21 @@
         }
       });
 
+      const isBe = (window.MAP_LANG === 'be');
       const subtitle = document.querySelector('.sidebar-header-sub');
-      if (subtitle) subtitle.textContent = `Красная книга Беларуси • ${total} видов (ред. 2025)`;
+      if (subtitle) {
+        subtitle.textContent = isBe
+          ? `Чырвоная кніга Беларусі • ${total} відаў (рэд. 2025)`
+          : `Красная книга Беларуси • ${total} видов (ред. 2025)`;
+      }
 
       const triggerLabel = document.getElementById('speciesTriggerLabel');
       if (triggerLabel && currentFilters.speciesId === 'all') {
-        triggerLabel.textContent = `Все виды (все ${total} видов)`;
+        triggerLabel.textContent = isBe
+          ? `Усе віды (усе ${total} відаў)`
+          : `Все виды (все ${total} видов)`;
       }
 
-      // Обновление счётчиков царств
       const kCounts = document.querySelectorAll('#kingdomRadioList .radio-count');
       if (kCounts.length >= 4) {
         kCounts[0].textContent = `(${total})`;
@@ -2791,7 +2882,6 @@
         kCounts[3].textContent = `(${fungiCount})`;
       }
 
-      // Обновление счётчиков категорий охраны
       const catCountElems = document.querySelectorAll('#categoryButtonsList .cat-btn-count');
       if (catCountElems.length >= 5) {
         catCountElems[0].textContent = `(${total})`;
@@ -2803,10 +2893,20 @@
     }
 
     function initSpeciesCombobox() {
+      rebuildSpeciesSearchCache();
       updateFilterCounts();
-      renderSpeciesDropdown('');
 
-      // Закрытие выпадающего списка при клике снаружи
+      const listEl = document.getElementById('speciesDropdownList');
+      if (listEl) {
+        listEl.addEventListener('scroll', function() {
+          if (dropdownRenderedCount < dropdownFilteredItems.length) {
+            if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 120) {
+              appendDropdownBatch(listEl);
+            }
+          }
+        });
+      }
+
       document.addEventListener('click', function(e) {
         const combobox = document.getElementById('speciesCombobox');
         if (combobox && !combobox.contains(e.target)) {
@@ -2828,6 +2928,9 @@
     function openSpeciesDropdown() {
       const combobox = document.getElementById('speciesCombobox');
       if (!combobox) return;
+      if (dropdownRenderedCount === 0 && !speciesSearchQuery) {
+        renderSpeciesDropdown('');
+      }
       combobox.classList.add('open');
       const input = document.getElementById('speciesSearchInput');
       if (input) {
@@ -2844,7 +2947,10 @@
       speciesSearchQuery = (val || '').trim().toLowerCase();
       const clearMini = document.getElementById('speciesInputClearMini');
       if (clearMini) clearMini.style.display = speciesSearchQuery ? 'block' : 'none';
-      renderSpeciesDropdown(speciesSearchQuery);
+      if (dropdownSearchTimer) clearTimeout(dropdownSearchTimer);
+      dropdownSearchTimer = setTimeout(() => {
+        renderSpeciesDropdown(speciesSearchQuery);
+      }, 80);
     }
 
     function clearSearchInput() {
@@ -2853,38 +2959,65 @@
         input.value = '';
         input.focus();
       }
-      onSpeciesSearchInput('');
+      if (dropdownSearchTimer) clearTimeout(dropdownSearchTimer);
+      speciesSearchQuery = '';
+      const clearMini = document.getElementById('speciesInputClearMini');
+      if (clearMini) clearMini.style.display = 'none';
+      renderSpeciesDropdown('');
+    }
+
+    function appendDropdownBatch(container) {
+      const end = Math.min(dropdownRenderedCount + DROPDOWN_BATCH, dropdownFilteredItems.length);
+      let html = '';
+      for (let i = dropdownRenderedCount; i < end; i++) {
+        const sp = dropdownFilteredItems[i].sp;
+        const isSelected = currentFilters.speciesId === sp.id;
+        const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
+        html += `
+          <div class="dropdown-item ${isSelected ? 'selected' : ''}" onclick="selectSpecies('${sp.id}')">
+            <div class="dropdown-item-left">
+              <img loading="lazy" decoding="async" src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="dropdown-thumb" alt="${getSpName(sp)}" />
+              <div class="dropdown-text-group">
+                <span class="dropdown-sp-title">${getSpName(sp)}</span>
+                <span class="dropdown-sp-sub">${sp.name_lat}</span>
+              </div>
+            </div>
+            <span class="dropdown-badge" style="background: ${catColor};">
+              ${sp.category}
+            </span>
+          </div>
+        `;
+      }
+      container.insertAdjacentHTML('beforeend', html);
+      dropdownRenderedCount = end;
     }
 
     function renderSpeciesDropdown(query) {
       const container = document.getElementById('speciesDropdownList');
       if (!container) return;
+      const q = (query !== undefined ? query : speciesSearchQuery || '').trim().toLowerCase();
+      if (!sortedSpeciesCache.length) rebuildSpeciesSearchCache();
 
-      const sorted = Array.from(uniqueSpeciesMap.values()).sort((a, b) => a.name_ru.localeCompare(b.name_ru, 'ru'));
-      const filtered = sorted.filter(sp => {
-        if (!query) return true;
-        const ru = (sp.name_ru || '').toLowerCase();
-        const be = (sp.name_be || '').toLowerCase();
-        const lat = (sp.name_lat || '').toLowerCase();
-        return ru.includes(query) || be.includes(query) || lat.includes(query);
-      });
+      dropdownFilteredItems = q
+        ? sortedSpeciesCache.filter(entry => entry.searchText.includes(q))
+        : sortedSpeciesCache;
+      dropdownRenderedCount = 0;
 
-      let html = '';
-
-      // Пункт "Все виды"
-      if (!query) {
+      const isBe = (window.MAP_LANG === 'be');
+      let headHtml = '';
+      if (!q) {
         const isAllSelected = currentFilters.speciesId === 'all';
-        html += `
+        headHtml = `
           <div class="dropdown-item ${isAllSelected ? 'selected' : ''}" onclick="selectSpecies('all')">
             <div class="dropdown-item-left">
               <div style="width: 32px; height: 32px; border-radius: 8px; background: #F1F5F9; display: flex; align-items: center; justify-content: center; color: #475569; flex-shrink: 0;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><path d="M2 12h20"/>
+                  <circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><path d="M2 12h20"/>
                 </svg>
               </div>
               <div class="dropdown-text-group">
-                <span class="dropdown-sp-title">Все виды Беларуси</span>
-                <span class="dropdown-sp-sub">Показать все ${uniqueSpeciesMap.size} редких видов</span>
+                <span class="dropdown-sp-title">${isBe ? 'Усе віды Беларусі' : 'Все виды Беларуси'}</span>
+                <span class="dropdown-sp-sub">${isBe ? `Паказаць усе ${uniqueSpeciesMap.size} рэдкіх відаў` : `Показать все ${uniqueSpeciesMap.size} редких видов`}</span>
               </div>
             </div>
             <span class="dropdown-badge" style="background: #1E293B;">${uniqueSpeciesMap.size}</span>
@@ -2892,35 +3025,18 @@
         `;
       }
 
-      if (filtered.length === 0) {
-        html += `
+      if (dropdownFilteredItems.length === 0) {
+        container.innerHTML = `
           <div class="dropdown-empty">
-            Видов по запросу «${query}» не найдено
+            ${isBe ? `Відаў па запыце «${q}» не знойдзена` : `Видов по запросу «${q}» не найдено`}
           </div>
         `;
-      } else {
-        filtered.forEach(sp => {
-          const isSelected = currentFilters.speciesId === sp.id;
-          const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
-
-          html += `
-            <div class="dropdown-item ${isSelected ? 'selected' : ''}" onclick="selectSpecies('${sp.id}')">
-              <div class="dropdown-item-left">
-                <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="dropdown-thumb" alt="${getSpName(sp)}" />
-                <div class="dropdown-text-group">
-                  <span class="dropdown-sp-title">${getSpName(sp)}</span>
-                  <span class="dropdown-sp-sub">${sp.name_lat}</span>
-                </div>
-              </div>
-              <span class="dropdown-badge" style="background: ${catColor};">
-                ${sp.category}
-              </span>
-            </div>
-          `;
-        });
+        return;
       }
 
-      container.innerHTML = html;
+      container.innerHTML = headHtml;
+      container.scrollTop = 0;
+      appendDropdownBatch(container);
     }
 
     function selectSpecies(spId) {
@@ -2984,9 +3100,15 @@
         }
 
         if (match) {
-          if (!map.hasLayer(item.marker)) map.addLayer(item.marker);
+          if (!item.visible) {
+            speciesLayerGroup.addLayer(item.marker);
+            item.visible = true;
+          }
         } else {
-          if (map.hasLayer(item.marker)) map.removeLayer(item.marker);
+          if (item.visible) {
+            speciesLayerGroup.removeLayer(item.marker);
+            item.visible = false;
+          }
         }
       });
 
@@ -3047,6 +3169,20 @@
       clearMapAnalysis();
     }
 
+    function applyRadiusChangeLive(r) {
+      if (clickCircle) {
+        clickCircle.setRadius(r * 1000);
+      }
+      if (clickMarker) {
+        const center = clickMarker.getLatLng();
+        if (radiusUpdateTimer) clearTimeout(radiusUpdateTimer);
+        radiusUpdateTimer = setTimeout(() => {
+          radiusRenderedLimit = RADIUS_BATCH;
+          updateRadiusResults(center.lat, center.lng);
+        }, 60);
+      }
+    }
+
     function setRadius(r, btn) {
       currentRadiusKm = r;
       document.getElementById('radiusLabel').textContent = `${r} км`;
@@ -3056,10 +3192,7 @@
       document.querySelectorAll('.radius-pills .radius-pill').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
 
-      if (clickMarker) {
-        const center = clickMarker.getLatLng();
-        performRadiusSearch(center.lat, center.lng);
-      }
+      applyRadiusChangeLive(r);
     }
 
     function onRadiusSliderChange(val) {
@@ -3070,10 +3203,7 @@
         b.classList.toggle('active', pVal === currentRadiusKm);
       });
 
-      if (clickMarker) {
-        const center = clickMarker.getLatLng();
-        performRadiusSearch(center.lat, center.lng);
-      }
+      applyRadiusChangeLive(currentRadiusKm);
     }
 
     // 5. РАДИУСНЫЙ АНАЛИЗ + РАСПОЗНАВАНИЕ РАЙОНА И НАСЕЛЕННОГО ПУНКТА
@@ -3104,15 +3234,19 @@
         fillOpacity: 0.16
       }).addTo(map);
 
-      // Обновляем шапку анализа в правой панели
-      document.getElementById('districtTitle').textContent = 'Определение района...';
-      document.getElementById('districtSub').textContent = `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-      document.getElementById('districtCountBadge').style.display = 'none';
+      const movedCenter = !lastRadiusCoords
+        || Math.abs(lastRadiusCoords.lat - lat) > 0.0005
+        || Math.abs(lastRadiusCoords.lng - lng) > 0.0005;
+      lastRadiusCoords = { lat, lng };
+      radiusRenderedLimit = RADIUS_BATCH;
 
-      // Геокодирование с границей района
-      fetchDistrictInfo(lat, lng);
+      if (movedCenter) {
+        document.getElementById('districtTitle').textContent = window.MAP_LANG === 'be' ? 'Вызначэнне раёна...' : 'Определение района...';
+        document.getElementById('districtSub').textContent = `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        document.getElementById('districtCountBadge').style.display = 'none';
+        fetchDistrictInfo(lat, lng);
+      }
 
-      // Обновление списка видов
       updateRadiusResults(lat, lng);
     }
 
@@ -3168,7 +3302,10 @@
           </div>
         `;
       } else {
-        foundSpecies.forEach(item => {
+        const frag = document.createDocumentFragment();
+        const sliceEnd = Math.min(radiusRenderedLimit, foundSpecies.length);
+        for (let i = 0; i < sliceEnd; i++) {
+          const item = foundSpecies[i];
           const sp = item.species;
           const catColor = CAT_COLORS[sp.category] || '#2D6A4F';
 
@@ -3178,7 +3315,7 @@
             openSpeciesPassport(sp.id);
           };
           card.innerHTML = `
-            <img src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="species-thumb" />
+            <img loading="lazy" decoding="async" src="${resolveImageUrl(sp.image_url)}" onerror="this.src='../icon.png'" class="species-thumb" />
             <div class="species-info">
               <div class="species-name">${getSpName(sp)}</div>
               <div class="species-lat">${sp.name_lat}</div>
@@ -3188,8 +3325,21 @@
               </div>
             </div>
           `;
-          listContainer.appendChild(card);
-        });
+          frag.appendChild(card);
+        }
+        if (foundSpecies.length > sliceEnd) {
+          const rem = foundSpecies.length - sliceEnd;
+          const moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.style.cssText = 'width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-card);color:var(--primary);font-size:12.5px;font-weight:600;cursor:pointer;';
+          moreBtn.textContent = isBe ? `Паказаць яшчэ (засталося ${rem})` : `Показать ещё (осталось ${rem})`;
+          moreBtn.onclick = () => {
+            radiusRenderedLimit += RADIUS_BATCH;
+            updateRadiusResults(lat, lng);
+          };
+          frag.appendChild(moreBtn);
+        }
+        listContainer.appendChild(frag);
       }
     }
 
@@ -3251,6 +3401,7 @@
       clickCircle = null;
       clickMarker = null;
       districtPolygonLayer = null;
+      lastRadiusCoords = null;
       document.getElementById('districtTitle').textContent = 'Кликните в точку на карте';
       document.getElementById('districtSub').textContent = 'Выделится район и найдутся редкие виды';
       document.getElementById('districtCountBadge').style.display = 'none';
@@ -3377,43 +3528,80 @@
       }
     });
 
-    // 7. ДИНАМИЧЕСКИЙ ПОДСЧЁТ СТАТИСТИКИ И СТАРТ ПРИЛОЖЕНИЯ
+    // 7. ДИНАМИЧЕСКИЙ ПОДСЧЁТ СТАТИСТИКИ, ЖИВОЕ ОБНОВЛЕНИЕ СОСТОЯНИЯ И СТАРТ
     function updateSidebarCounts() {
-      if (typeof REDBOOK_SPECIES === 'undefined') return;
-      const allCount = uniqueSpeciesMap.size;
-      const kCounts = { animals: 0, plants: 0, fungi: 0 };
-      const cCounts = { I: 0, II: 0, III: 0, IV: 0 };
-
-      uniqueSpeciesMap.forEach(sp => {
-        if (kCounts[sp.kingdom] !== undefined) kCounts[sp.kingdom]++;
-        if (cCounts[sp.category] !== undefined) cCounts[sp.category]++;
-      });
-
-      const radioCounts = document.querySelectorAll('#kingdomRadioList .radio-count');
-      if (radioCounts.length >= 4) {
-        radioCounts[0].textContent = `(${allCount})`;
-        radioCounts[1].textContent = `(${kCounts.animals})`;
-        radioCounts[2].textContent = `(${kCounts.plants})`;
-        radioCounts[3].textContent = `(${kCounts.fungi})`;
-      }
-
-      const catCounts = document.querySelectorAll('#categoryButtonsList .cat-btn-count');
-      if (catCounts.length >= 5) {
-        catCounts[0].textContent = `(${allCount})`;
-        catCounts[1].textContent = `(${cCounts.I})`;
-        catCounts[2].textContent = `(${cCounts.II})`;
-        catCounts[3].textContent = `(${cCounts.III})`;
-        catCounts[4].textContent = `(${cCounts.IV})`;
-      }
-
-      const subEl = document.querySelector('.sidebar-header-sub');
-      if (subEl) subEl.textContent = `${allCount} видов, редакция 2025`;
+      updateFilterCounts();
     }
 
     function getSpName(sp) {
       if (!sp) return '';
       return (window.MAP_LANG === 'be' && sp.name_be) ? sp.name_be : (sp.name_ru || '');
     }
+
+    function applyLanguageUi(lang) {
+      const targetLang = (lang === 'be') ? 'be' : 'ru';
+      const changed = (window.MAP_LANG !== targetLang);
+      window.MAP_LANG = targetLang;
+      const isBe = (targetLang === 'be');
+      document.documentElement.lang = targetLang;
+      document.title = isBe
+        ? 'Інтэрактыўная ГІС-карта Чырвонай кнігі Беларусі'
+        : 'Интерактивная ГИС-карта Красной книги Беларуси';
+      const brandSpan = document.querySelector('.brand-title span');
+      if (brandSpan) {
+        brandSpan.textContent = isBe
+          ? 'Чырвоная кніга Беларусі • ГІС-Атлас'
+          : 'Красная книга Беларуси • ГИС-Атлас';
+      }
+      const filterBtn = document.getElementById('topFilterBtnText');
+      if (filterBtn) filterBtn.textContent = isBe ? 'Фільтры і пошук' : 'Фильтры и поиск';
+      const sidebarTitle = document.querySelector('.sidebar-header-title');
+      if (sidebarTitle) sidebarTitle.textContent = isBe ? 'Фільтры' : 'Фильтры';
+      const searchInput = document.getElementById('speciesSearchInput');
+      if (searchInput) {
+        searchInput.placeholder = isBe
+          ? 'Пошук віду па назве або латыні...'
+          : 'Поиск вида по названию или латыни...';
+      }
+      if (changed) {
+        rebuildSpeciesSearchCache();
+        updateFilterCounts();
+        rebuildInformationalLayers();
+        rebuildOoptLayer();
+        updateZoomDependentLabels();
+        if (dropdownRenderedCount > 0) renderSpeciesDropdown(speciesSearchQuery);
+        if (clickMarker) {
+          const c = clickMarker.getLatLng();
+          updateRadiusResults(c.lat, c.lng);
+        }
+      }
+    }
+
+    function applyThemeUi(theme) {
+      if (theme === 'dark') {
+        document.body.setAttribute('data-theme', 'dark');
+      } else {
+        document.body.removeAttribute('data-theme');
+      }
+      applyVectorThemeStyles();
+    }
+
+    window.__redbookApplyState = function(state) {
+      if (!state) return;
+      if (state.theme) applyThemeUi(state.theme);
+      if (state.lang) applyLanguageUi(state.lang);
+      if (state.offline === true) {
+        enterOfflineMode(true);
+      } else if (state.offline === false && currentBaseMode === 'offline' && navigator.onLine !== false) {
+        retryOnlineSatellite();
+      }
+      if (state.species && uniqueSpeciesMap.has(state.species)) {
+        selectSpecies(state.species);
+        openSpeciesPassport(state.species);
+      } else if (state.species === '') {
+        closeSpeciesModal();
+      }
+    };
 
     function applyMapUrlParams() {
       const params = new URLSearchParams(window.location.search);
@@ -3433,8 +3621,6 @@
       window.MAP_LANG = (langParam === 'be') ? 'be' : 'ru';
       if (themeParam === 'dark') {
         document.body.setAttribute('data-theme', 'dark');
-        const tBtn = document.getElementById('themeToggleBtn');
-        if (tBtn) tBtn.textContent = (window.MAP_LANG === 'be') ? 'Светлая тэма' : 'Светлая тема';
       }
       if (offlineParam === '1' || navigator.onLine === false) {
         enterOfflineMode(true);
@@ -3443,21 +3629,12 @@
       }
 
       if (window.MAP_LANG === 'be') {
-        document.documentElement.lang = 'be';
-        document.title = 'Інтэрактыўная ГІС-карта Чырвонай кнігі Беларусі';
-        const brandSpan = document.querySelector('.brand-title span');
-        if (brandSpan) brandSpan.textContent = 'Чырвоная кніга Беларусі • ГІС-Атлас';
-        const filterBtn = document.getElementById('topFilterBtnText');
-        if (filterBtn) filterBtn.textContent = 'Фільтры і пошук';
-        const sidebarTitle = document.querySelector('.sidebar-header-title');
-        if (sidebarTitle) sidebarTitle.textContent = 'Фільтры';
-        const searchInput = document.getElementById('speciesSearchInput');
-        if (searchInput) searchInput.placeholder = 'Пошук віду па назве або латыні...';
+        applyLanguageUi('be');
+        rebuildSpeciesSearchCache();
+        updateFilterCounts();
         rebuildInformationalLayers();
         rebuildOoptLayer();
         updateZoomDependentLabels();
-        renderSpeciesDropdown();
-        applyFilters();
       }
 
       if (speciesParam && uniqueSpeciesMap.has(speciesParam)) {
@@ -3466,10 +3643,9 @@
       }
     }
 
-    updateSidebarCounts();
     initSpeciesCombobox();
-    applyFilters();
     applyMapUrlParams();
+    applyFilters();
 
     setTimeout(() => {
       const hb = document.getElementById('hintBanner');

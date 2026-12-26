@@ -3,6 +3,7 @@ from typing import Dict, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit
 import flet as ft
 
+from .services.desktop_map_host import desktop_map_host
 from .services.local_asset_server import local_asset_server
 from .ui.theme import DARK_TOKENS, LIGHT_TOKENS, Fonts, Radius, get_tokens
 from .ui.views.ai_scanner_view import AIScannerView
@@ -13,7 +14,7 @@ from .ui.views.map_view import MapView
 from .ui.views.map_webview_view import EmbeddedMapView
 from .ui.views.quiz_view import QuizView
 from .ui.views.species_detail_view import SpeciesDetailView
-from .utils import is_mobile_native, open_target
+from .utils import is_mobile_native, is_native_desktop, open_target
 
 
 BACK_LABELS = {
@@ -33,6 +34,7 @@ class RedBookApp:
         self.current_nav_index = 0
         self.active_species_id: Optional[str] = None
         self._embedded_map_path: Optional[str] = None
+        self._active_embedded_map_view: Optional[EmbeddedMapView] = None
         self._tab_views: Dict[int, ft.Control] = {}
         self._active_detail_view: Optional[SpeciesDetailView] = None
         self._header_signature: Optional[Tuple[str, bool, bool, bool]] = None
@@ -94,6 +96,7 @@ class RedBookApp:
         self.page.spacing = 0
         self.page.on_keyboard_event = self._on_keyboard_event
         self.page.on_resize = self._on_page_resize
+        self.page.on_disconnect = self._on_disconnect
         self.page.fonts = {
             "Literata": "/fonts/Literata-Regular.ttf",
             "Literata-Italic": "/fonts/Literata-Italic.ttf",
@@ -179,10 +182,28 @@ class RedBookApp:
 
         new_compact = wf < 480
         new_narrow = wf < 400
-        if new_compact != self._nav_compact or new_narrow != self._narrow_title:
+        layout_changed = (new_compact != self._nav_compact or new_narrow != self._narrow_title)
+        if layout_changed:
             self._nav_compact = new_compact
             self._narrow_title = new_narrow
             self._build_layout()
+        if self._embedded_map_path is not None and is_native_desktop(self.page):
+            top_dp, bottom_dp = self._map_insets_dp(self._nav_compact)
+            if self._active_embedded_map_view is not None:
+                self._active_embedded_map_view.update_insets(top_dp, bottom_dp)
+            else:
+                desktop_map_host.update_insets(top_dp, bottom_dp)
+
+    def _on_disconnect(self, e=None) -> None:
+        if is_native_desktop(self.page):
+            desktop_map_host.shutdown()
+
+    @staticmethod
+    def _map_insets_dp(compact: bool) -> Tuple[float, float]:
+        appbar_h = 56.0 if compact else 64.0
+        topbar_h = 46.0
+        nav_h = 62.0 if compact else 72.0
+        return (appbar_h + topbar_h, nav_h)
 
     def _on_keyboard_event(self, e: ft.KeyboardEvent) -> None:
         key_upper = (e.key or "").upper()
@@ -561,13 +582,31 @@ class RedBookApp:
 
     def _get_active_view(self) -> ft.Control:
         if self._embedded_map_path is not None:
-            return EmbeddedMapView(
-                url=self._compose_embedded_map_url(self._embedded_map_path),
+            use_desktop = is_native_desktop(self.page)
+            top_dp, bottom_dp = self._map_insets_dp(self._nav_compact)
+            url = self._compose_embedded_map_url(self._embedded_map_path)
+            if use_desktop and self._active_embedded_map_view is not None and self._active_embedded_map_view.use_desktop_host:
+                view = self._active_embedded_map_view
+                view.url = url
+                view.top_inset_dp = top_dp
+                view.bottom_inset_dp = bottom_dp
+                view._build_ui()
+                if desktop_map_host.is_available():
+                    desktop_map_host.show(url, top_inset_dp=top_dp, bottom_inset_dp=bottom_dp)
+                return view
+            view = EmbeddedMapView(
+                url=url,
                 on_back=self._close_embedded_map,
                 get_language=self.get_language,
                 is_dark_mode=self.is_dark_mode,
+                use_desktop_host=use_desktop,
+                top_inset_dp=top_dp,
+                bottom_inset_dp=bottom_dp,
             )
+            self._active_embedded_map_view = view
+            return view
 
+        self._active_embedded_map_view = None
         if self.active_species_id is not None:
             back_ru, back_be = BACK_LABELS.get(self.current_nav_index, ("Назад", "Назад"))
             self._active_detail_view = SpeciesDetailView(
@@ -586,15 +625,21 @@ class RedBookApp:
         self._active_detail_view = None
         return self._get_or_create_tab_view(self.current_nav_index)
 
+    def _hide_embedded_map_if_open(self) -> None:
+        if self._embedded_map_path is not None and is_native_desktop(self.page):
+            desktop_map_host.hide()
+        self._embedded_map_path = None
+        self._active_embedded_map_view = None
+
     def _select_species(self, species_id: str) -> None:
         if not species_id:
             return
-        self._embedded_map_path = None
+        self._hide_embedded_map_if_open()
         self.active_species_id = species_id
         self._build_layout()
 
     def _back_from_species(self) -> None:
-        self._embedded_map_path = None
+        self._hide_embedded_map_if_open()
         self.active_species_id = None
         self._build_layout()
 
@@ -607,7 +652,7 @@ class RedBookApp:
             return
         self.current_nav_index = new_index
         self.active_species_id = None
-        self._embedded_map_path = None
+        self._hide_embedded_map_if_open()
         self._build_layout()
 
     def _on_nav_change(self, e) -> None:
@@ -616,15 +661,18 @@ class RedBookApp:
     def _is_mobile_native(self) -> bool:
         return is_mobile_native(self.page)
 
+    def _uses_embedded_map(self) -> bool:
+        return is_mobile_native(self.page) or is_native_desktop(self.page)
+
     def _open_map(self, path: str) -> None:
-        if self._is_mobile_native():
+        if self._uses_embedded_map():
             self._embedded_map_path = path
             self._build_layout()
         else:
             open_target(path, self.page)
 
     def _close_embedded_map(self) -> None:
-        self._embedded_map_path = None
+        self._hide_embedded_map_if_open()
         self._build_layout()
 
     def _set_language(self, lang: str) -> None:

@@ -229,7 +229,7 @@ class MapView(BaseViewMixin, ft.Container):
                         alignment=ft.MainAxisAlignment.START,
                         controls=[
                             ft.FilledButton(
-                                icon=ft.Icons.OPEN_IN_NEW,
+                                icon=ft.Icons.MAP,
                                 content=ft.Text(
                                     "Открыть ГИС-карту" if (is_mobile and is_ru)
                                     else ("Адкрыць ГІС-карту" if is_mobile

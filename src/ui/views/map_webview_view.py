@@ -1,11 +1,14 @@
 """
-Встроенный экран ГИС-карты на базе WebView для мобильных сборок (Android / iOS).
+Встроенный экран ГИС-карты:
+- на Android / iOS использует flet_webview.WebView;
+- на Windows Desktop использует встроенный Microsoft Edge WebView2 (DesktopMapHost)
+  прямо внутри окна приложения без запуска внешнего браузера.
 """
 
 from typing import Callable, Optional
 import flet as ft
 
-from ...utils import open_target
+from ...services.desktop_map_host import desktop_map_host
 from ..base_view import BaseViewMixin
 from ..theme import Fonts, Radius
 
@@ -19,6 +22,9 @@ class EmbeddedMapView(BaseViewMixin, ft.Container):
         on_back: Callable[[], None],
         get_language: Callable[[], str],
         is_dark_mode: Optional[Callable[[], bool]] = None,
+        use_desktop_host: bool = False,
+        top_inset_dp: float = 110.0,
+        bottom_inset_dp: float = 72.0,
     ):
         super().__init__()
         self._init_scroll_tracker()
@@ -27,7 +33,85 @@ class EmbeddedMapView(BaseViewMixin, ft.Container):
         self.on_back = on_back
         self.get_language = get_language
         self.is_dark_mode_fn = is_dark_mode
+        self.use_desktop_host = use_desktop_host
+        self.top_inset_dp = float(top_inset_dp)
+        self.bottom_inset_dp = float(bottom_inset_dp)
         self._build_ui()
+
+    def did_mount(self) -> None:
+        super().did_mount()
+        if self.use_desktop_host and desktop_map_host.is_available():
+            desktop_map_host.show(
+                self.url,
+                top_inset_dp=self.top_inset_dp,
+                bottom_inset_dp=self.bottom_inset_dp,
+            )
+
+    def will_unmount(self) -> None:
+        if self.use_desktop_host:
+            desktop_map_host.hide()
+        super().will_unmount()
+
+    def update_insets(self, top_inset_dp: float, bottom_inset_dp: float) -> None:
+        self.top_inset_dp = float(top_inset_dp)
+        self.bottom_inset_dp = float(bottom_inset_dp)
+        if self.use_desktop_host:
+            desktop_map_host.update_insets(self.top_inset_dp, self.bottom_inset_dp)
+
+    def _build_desktop_body(self, lang: str, tokens: dict) -> ft.Control:
+        if not desktop_map_host.is_available():
+            msg = (
+                "Встроенный компонент WebView2 недоступен в этом окружении. "
+                "Установите Microsoft Edge WebView2 Runtime."
+                if lang == "ru"
+                else "Убудаваны кампанент WebView2 недаступны ў гэтым асяроддзі. "
+                "Усталюйце Microsoft Edge WebView2 Runtime."
+            )
+            return ft.Container(
+                expand=True,
+                alignment=ft.Alignment.CENTER,
+                padding=24,
+                bgcolor=tokens["bg_canvas"],
+                content=ft.Column(
+                    tight=True,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=12,
+                    controls=[
+                        ft.Icon(ft.Icons.MAP_OUTLINED, size=48, color=tokens["primary"]),
+                        ft.Text(
+                            msg,
+                            size=14,
+                            color=tokens["text_secondary"],
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                    ],
+                ),
+            )
+
+        loading_text = (
+            "Загрузка интерактивной ГИС-карты..."
+            if lang == "ru"
+            else "Загрузка інтэрактыўнай ГІС-карты..."
+        )
+        return ft.Container(
+            expand=True,
+            alignment=ft.Alignment.CENTER,
+            bgcolor=tokens["bg_canvas"],
+            content=ft.Column(
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=12,
+                controls=[
+                    ft.ProgressRing(width=28, height=28, stroke_width=3, color=tokens["primary"]),
+                    ft.Text(
+                        loading_text,
+                        size=13,
+                        color=tokens["text_secondary"],
+                        font_family=Fonts.SANS_500,
+                    ),
+                ],
+            ),
+        )
 
     def _build_ui(self) -> None:
         lang = self.get_language()
@@ -35,6 +119,7 @@ class EmbeddedMapView(BaseViewMixin, ft.Container):
         self.bgcolor = tokens["bg_canvas"]
 
         title_text = "ГИС-карта Беларуси" if lang == "ru" else "ГІС-карта Беларусі"
+        back_text = "Назад"
         top_bar = ft.Container(
             height=46,
             padding=ft.Padding.symmetric(horizontal=12),
@@ -46,7 +131,7 @@ class EmbeddedMapView(BaseViewMixin, ft.Container):
                 controls=[
                     ft.OutlinedButton(
                         icon=ft.Icons.ARROW_BACK,
-                        content=ft.Text("Назад", size=13),
+                        content=ft.Text(back_text, size=13),
                         style=ft.ButtonStyle(
                             color=tokens["primary"],
                             side=ft.BorderSide(1, tokens["border_subtle"]),
@@ -70,41 +155,38 @@ class EmbeddedMapView(BaseViewMixin, ft.Container):
         )
 
         body_control: ft.Control
-        try:
-            import flet_webview as fwv
+        if self.use_desktop_host:
+            body_control = self._build_desktop_body(lang, tokens)
+        else:
+            try:
+                import flet_webview as fwv
 
-            body_control = fwv.WebView(url=self.url, expand=True)
-        except ImportError:
-            fallback_msg = (
-                "Встроенный просмотр карты недоступен в этом окружении."
-                if lang == "ru"
-                else "Убудаваны прагляд карты недаступны ў гэтым асяроддзі."
-            )
-            open_label = "Открыть в браузере" if lang == "ru" else "Адкрыць у браўзеры"
-            body_control = ft.Container(
-                expand=True,
-                alignment=ft.Alignment.CENTER,
-                padding=24,
-                content=ft.Column(
-                    tight=True,
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=14,
-                    controls=[
-                        ft.Icon(ft.Icons.MAP_OUTLINED, size=48, color=tokens["primary"]),
-                        ft.Text(
-                            fallback_msg,
-                            size=15,
-                            color=tokens["text_secondary"],
-                            text_align=ft.TextAlign.CENTER,
-                        ),
-                        ft.FilledButton(
-                            content=ft.Text(open_label),
-                            icon=ft.Icons.OPEN_IN_NEW,
-                            on_click=lambda e: open_target(self.url, self._get_page()),
-                        ),
-                    ],
-                ),
-            )
+                body_control = fwv.WebView(url=self.url, expand=True)
+            except ImportError:
+                fallback_msg = (
+                    "Встроенный просмотр карты недоступен в этом окружении."
+                    if lang == "ru"
+                    else "Убудаваны прагляд карты недаступны ў гэтым асяроддзі."
+                )
+                body_control = ft.Container(
+                    expand=True,
+                    alignment=ft.Alignment.CENTER,
+                    padding=24,
+                    content=ft.Column(
+                        tight=True,
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=14,
+                        controls=[
+                            ft.Icon(ft.Icons.MAP_OUTLINED, size=48, color=tokens["primary"]),
+                            ft.Text(
+                                fallback_msg,
+                                size=15,
+                                color=tokens["text_secondary"],
+                                text_align=ft.TextAlign.CENTER,
+                            ),
+                        ],
+                    ),
+                )
 
         self.content = ft.Column(
             spacing=0,
