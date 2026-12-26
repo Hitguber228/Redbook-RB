@@ -60,6 +60,7 @@ flowchart TB
 | `src/database/seed_data.py` | Ленивая загрузка `scripts/full_redbook_species.json` и `src/database/quizzes_seed.json` только при пустой БД. |
 | `src/services/ai_service.py` | Локальный инференс `MobileNetV3-Large` (ONNX Runtime), гибридное ранжирование (фото + текст + регион + месяц), OOD-отсечение и кэш эмбеддингов. |
 | `src/services/local_asset_server.py` | Встроенный `HTTP/1.1` сервер на `127.0.0.1` для отдачи карты и изображений в WebView/браузер. |
+| `src/services/desktop_map_host.py` | Встроенный Edge WebView2 хост (`pywebview` на `.NET STA`-потоке) для открытия ГИС-карты внутри окна Windows EXE с DPI-синхронизацией и живым обновлением состояния. |
 | `src/utils.py` | Кроссплатформенное разрешение путей (dev / Android APK / PyInstaller frozen EXE), миграция БД, LRU-кэш миниатюр, безопасный `UrlLauncher`. |
 
 ---
@@ -72,7 +73,7 @@ flowchart TB
 | СУБД | **SQLite 3 (WAL)** | **PostgreSQL / MySQL** требуют серверной установки и настройки прав, что неприменимо для школьных ПК и смартфонов. Вся база из 515 видов — один файл `redbook.db` (~2.2 МБ). |
 | ИИ-модуль | **MobileNetV3-Large (ONNX, ~21 МБ) + векторный индекс** | **Облачные API** не работают без интернета и нарушают приватность фото. **Локальные LLM (1.5–3B)** требуют >2 ГБ ОЗУ и неприемлемо нагружают телефоны учащихся. ONNX-векторизатор работает на CPU за доли секунды. |
 | Картография | **Leaflet.js + встроенный GeoJSON + тайлы** | Полная интерактивность, лёгкий вес и бесшовный откат в локальный векторный режим при потере связи. |
-| Сборка Windows | **PyInstaller `--onefile` (`flet pack`)** | Один переносимый `RedBookBelarus.exe` без установки Python. Компромисс — размер ~229 МБ и первый холодный старт ~10–14 с на распаковку в `_MEIPASS`. |
+| Сборка Windows | **PyInstaller `--onefile` (`flet pack`)** | Один переносимый `RedBookBelarus.exe` без установки Python. Компромисс — размер ~230.9 МБ и первый холодный старт ~10–14 с на распаковку в `_MEIPASS`. |
 | Сборка Android | **Flet / Flutter `--split-per-abi`** | Раздельные APK для `arm64-v8a` (телефоны, ~160 МБ) и `x86_64` (эмуляторы, ~172 МБ) вместо единого жирного universal APK. |
 
 ---
@@ -118,7 +119,8 @@ flowchart TB
 - **Нормализация и целостность данных:** исправлено смешение латинской `'i'` и кириллической `'і'` в 87 белорусских записях; проверено тестами отсутствие битых ссылок на фото, дубликатов изображений, пустых координат и пустых белорусских описаний по всем 515 видам.
 - **Изоляция автотестов:** `tests/test_utils.py` и `tests/test_app_navigation.py` подменяют БД и `FLET_APP_STORAGE_DATA` на `tmp_path`, не загрязняя рабочую `redbook.db`.
 - **Автоматический контроль дизайн-системы:** `test_v21_design_system_compliance_in_views` сканирует `src/ui/views/*.py`, `src/main.py`, `src/ui/base_view.py` и `run.py` на отсутствие запрещённых классов (`ft.Card(`, `AppColors.`, `SURFACE_CONTAINER_`) и эмодзи.
-- **CI (GitHub Actions):** на каждый push и PR автоматически выполняются `python -m pytest -v` (`66 passed`) и синтаксическая проверка встроенного JavaScript ГИС-карты (`node --check`).
+- **Оптимизация ГИС-карты (`assets/map/index.html`):** 1 277 меток видов переведены с DOM-элементов на единый `L.canvas` рендерер с сохранением внешнего вида; попап и выпадающий список видов создаются лениво (батчами по 60 элементов, debounce поиска 80 мс); ползунок радиуса использует debounce 60 мс и `DocumentFragment` без лишних запросов Nominatim; добавлены `updateWhenZooming: false` и `keepBuffer: 2` для тайлов.
+- **CI (GitHub Actions):** на каждый push и PR автоматически выполняются `python -m pytest -v` (`68 passed`) и синтаксическая проверка встроенного JavaScript ГИС-карты (`node --check`).
 
 ---
 

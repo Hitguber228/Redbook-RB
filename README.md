@@ -3,7 +3,7 @@
 Кроссплатформенный офлайн-атлас и образовательный комплекс по охраняемым видам Беларуси (редакция 2025, **515 видов**). Работает на Windows, Android и в браузере без обязательного подключения к интернету.
 
 [![CI](https://github.com/Hitguber228/Redbook-RB/actions/workflows/ci.yml/badge.svg)](https://github.com/Hitguber228/Redbook-RB/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Hitguber228/Redbook-RB?label=release)](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/github/v/release/Hitguber228/Redbook-RB?label=release)](https://github.com/Hitguber228/Redbook-RB/releases/latest)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flet](https://img.shields.io/badge/Flet-1.1.2%20(Flutter)-02569B)](https://flet.dev/)
 [![SQLite](https://img.shields.io/badge/SQLite-WAL%20Offline-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
@@ -14,15 +14,15 @@
 
 ---
 
-## Скачать готовые версии (`v1.0.0`)
+## Скачать готовые версии (`v1.0.1`)
 
-Бинарные сборки публикуются в разделе **[GitHub Releases → v1.0.0](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.0)** (вместе с контрольными суммами `SHA256SUMS.txt`).
+Последний минипатч для Windows доступен в **[GitHub Releases → v1.0.1](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.1)** (с контрольными суммами `SHA256SUMS.txt`). Android-сборки не менялись и остаются в релизе **[v1.0.0](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.0)**.
 
 | Платформа | Файл в Releases | Размер | Назначение |
 | --- | --- | --- | --- |
-| **Windows 10/11 (x64)** | `RedBookBelarus.exe` | 229.3 МБ | Автономный файл для ПК, ноутбуков и школьных компьютеров. Python не требуется. |
-| **Android (смартфоны / планшеты)** | `redbook-arm64-v8a.apk` | 160.4 МБ | Установка на реальные 64-битные Android-устройства (Android 7+). |
-| **Android Emulator (ПК)** | `redbook-x86_64.apk` | 172.3 МБ | Запуск в эмуляторе Android Studio на Windows/Linux/macOS (`x86_64`). |
+| **Windows 10/11 (x64)** | `RedBookBelarus.exe` (`v1.0.1`) | 230.9 МБ | Автономный файл для ПК со встроенной ГИС-картой (Edge WebView2). Python не требуется. |
+| **Android (смартфоны / планшеты)** | `redbook-arm64-v8a.apk` (`v1.0.0`) | 160.4 МБ | Установка на реальные 64-битные Android-устройства (Android 7+). |
+| **Android Emulator (ПК)** | `redbook-x86_64.apk` (`v1.0.0`) | 172.3 МБ | Запуск в эмуляторе Android Studio на Windows/Linux/macOS (`x86_64`). |
 | **Web / iPhone (iOS)** | `python run.py --web` | из исходников | Локальный веб-сервер в Wi-Fi сети; на iOS открывается в Safari как веб-приложение. |
 
 ---
@@ -64,7 +64,7 @@
 - **Быстрый отклик:** потокобезопасный in-memory кэш видов в `DatabaseManager` поверх SQLite `WAL`, ленивый сидер (экономия ~6.7 МБ RAM на старте), одноразовая распаковка `species_index.npz` и кэш последнего эмбеддинга по `(path, mtime_ns)`.
 - **Плавный UI на ПК и смартфонах:** асинхронный debounce через `page.run_task` + `asyncio.to_thread` для ONNX и проверки сети, пагинация карточек, LRU-кэш миниатюр (`maxsize=96`), `cache_width` на изображениях, точечные обновления без сброса прокрутки.
 - **Надёжная поставка:** `LocalAssetServer` (`HTTP/1.1` Keep-Alive, кэширование, запрет листинга `403`), миграция БД по пересечению колонок при обновлениях, изоляция пользовательских данных в `%LOCALAPPDATA%\RedBookBelarus` (Windows EXE) и `FLET_APP_STORAGE_DATA` (Android APK).
-- **Безопасность и QA:** экранирование CSV от формульных инъекций, `66` изолированных автотестов `pytest`, автоматическая проверка дизайн-системы v2.1 и синтаксиса JS (`node --check`) в GitHub Actions.
+- **Безопасность и QA:** экранирование CSV от формульных инъекций, `68` изолированных автотестов `pytest`, автоматическая проверка дизайн-системы v2.1 и синтаксиса JS (`node --check`) в GitHub Actions.
 
 ---
 
@@ -116,17 +116,18 @@ Redbook-RB/
 ├── docs/
 │   ├── FEATURES.md                   # Полное описание всех функций и экранов
 │   ├── ARCHITECTURE.md               # Архитектура, решения и оптимизация
-│   └── RELEASE_NOTES_v1.0.0.md       # Заметки к релизу v1.0.0
+│   ├── RELEASE_NOTES_v1.0.0.md       # Заметки к релизу v1.0.0
+│   └── RELEASE_NOTES_v1.0.1.md       # Заметки к патч-релизу v1.0.1 (Windows)
 ├── packaging/README.md               # Инструкции сборки EXE / APK / Web
 ├── scripts/                          # Утилиты калибровки и синхронизации БД/индекса
 ├── src/
 │   ├── database/                     # db.py (WAL + кэш), seed_data.py, species_be_data.py
-│   ├── services/                     # ai_service, quiz_service, phenology_service, local_asset_server
+│   ├── services/                     # ai_service, quiz_service, phenology_service, local_asset_server, desktop_map_host
 │   ├── ui/                           # theme.py, base_view.py, scroll_helper.py, views/*
 │   ├── domain_constants.py           # Нормализация RU/BE/LAT, области, 20 ООПТ, таксоны
 │   ├── main.py                       # Оболочка RedBookApp (SafeArea, Android Back)
 │   └── utils.py                      # Кроссплатформенные пути, миграция БД, кэш миниатюр
-├── tests/                            # 66 unit- и интеграционных тестов
+├── tests/                            # 68 unit- и интеграционных тестов
 ├── main.py / run.py                  # Точки входа (упакованные сборки / разработка)
 ├── redbook.db                        # Эталонная офлайн-база SQLite (515 видов)
 ├── pyproject.toml / requirements.txt # Конфигурация Flet/Android и зависимости
