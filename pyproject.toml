@@ -1,6 +1,6 @@
 [project]
 name = "redbook"
-version = "1.0.1"
+version = "1.0.2"
 description = "Интерактивная Красная книга Республики Беларусь"
 requires-python = ">=3.10"
 dependencies = [
@@ -52,3 +52,11 @@ usesCleartextTraffic = "true"
 
 [tool.flet.android.permission]
 "android.permission.INTERNET" = true
+
+[tool.flet.macos.info]
+"NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
+
+[tool.flet.macos.entitlement]
+"com.apple.security.network.client" = true
+"com.apple.security.network.server" = true
+"com.apple.security.files.user-selected.read-write" = true

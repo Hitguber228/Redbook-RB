@@ -55,3 +55,6 @@ Desktop.ini
 GEMINI.md
 docs/*.docx
 
+# Built native desktop helpers (generated in CI)
+assets/bin/
+

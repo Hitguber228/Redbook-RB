@@ -1,14 +1,16 @@
 """
 Встроенный экран ГИС-карты:
-- на Android / iOS использует flet_webview.WebView;
-- на Windows Desktop использует встроенный Microsoft Edge WebView2 (DesktopMapHost)
-  прямо внутри окна приложения без запуска внешнего браузера.
+- на Android / iOS / macOS использует flet_webview.WebView (Android WebView / WKWebView);
+- на Windows Desktop использует встроенный Microsoft Edge WebView2 (DesktopMapHost);
+- на Linux Desktop использует встроенное окно WebKit2GTK (DesktopMapHost) с запасом открытия в браузере.
 """
 
+import sys
 from typing import Callable, Optional
 import flet as ft
 
 from ...services.desktop_map_host import desktop_map_host
+from ...utils import open_target
 from ..base_view import BaseViewMixin
 from ..theme import Fonts, Radius
 
@@ -58,7 +60,120 @@ class EmbeddedMapView(BaseViewMixin, ft.Container):
         if self.use_desktop_host:
             desktop_map_host.update_insets(self.top_inset_dp, self.bottom_inset_dp)
 
+    def _build_linux_body(self, lang: str, tokens: dict) -> ft.Control:
+        is_ru = lang == "ru"
+        if not desktop_map_host.is_available():
+            msg = (
+                "Встроенное окно карты WebKitGTK недоступно в этом окружении. "
+                "Установите библиотеку libwebkit2gtk-4.1-0 или откройте карту в браузере."
+                if is_ru
+                else "Убудаванае акно карты WebKitGTK недаступна ў гэтым асяроддзі. "
+                "Усталюйце бібліятэку libwebkit2gtk-4.1-0 або адкрыйце карту ў браўзеры."
+            )
+            btn_browser = "Открыть в браузере" if is_ru else "Адкрыць у браўзеры"
+            return ft.Container(
+                expand=True,
+                alignment=ft.Alignment.CENTER,
+                padding=24,
+                bgcolor=tokens["bg_canvas"],
+                content=ft.Column(
+                    tight=True,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=14,
+                    controls=[
+                        ft.Icon(ft.Icons.MAP_OUTLINED, size=48, color=tokens["primary"]),
+                        ft.Text(
+                            msg,
+                            size=14,
+                            color=tokens["text_secondary"],
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        ft.FilledButton(
+                            content=ft.Text(btn_browser, font_family=Fonts.SANS_500),
+                            icon=ft.Icons.OPEN_IN_BROWSER,
+                            style=ft.ButtonStyle(
+                                bgcolor=tokens["primary"],
+                                color=tokens["on_primary"],
+                                shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
+                            ),
+                            on_click=lambda e: open_target(self.url, self._get_page()),
+                        ),
+                    ],
+                ),
+            )
+
+        title = (
+            "ГИС-карта открыта во встроенном окне WebKitGTK"
+            if is_ru
+            else "ГІС-карта адкрыта ва ўбудаваным акне WebKitGTK"
+        )
+        desc = (
+            "Закройте окно карты или нажмите «Назад», чтобы вернуться к справочнику."
+            if is_ru
+            else "Закрыйце акно карты або націсніце «Назад», каб вярнуцца да даведніка."
+        )
+        btn_show = "Показать окно карты" if is_ru else "Паказаць акно карты"
+        btn_browser = "Открыть в браузере" if is_ru else "Адкрыць у браўзеры"
+        return ft.Container(
+            expand=True,
+            alignment=ft.Alignment.CENTER,
+            padding=24,
+            bgcolor=tokens["bg_canvas"],
+            content=ft.Column(
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=12,
+                controls=[
+                    ft.Icon(ft.Icons.MAP, size=48, color=tokens["primary"]),
+                    ft.Text(
+                        title,
+                        size=16,
+                        font_family=Fonts.SERIF,
+                        weight=ft.FontWeight.W_600,
+                        color=tokens["text_primary"],
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    ft.Text(
+                        desc,
+                        size=13,
+                        color=tokens["text_secondary"],
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    ft.Row(
+                        tight=True,
+                        wrap=True,
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        spacing=10,
+                        controls=[
+                            ft.FilledButton(
+                                content=ft.Text(btn_show, font_family=Fonts.SANS_500),
+                                icon=ft.Icons.OPEN_IN_NEW,
+                                style=ft.ButtonStyle(
+                                    bgcolor=tokens["primary"],
+                                    color=tokens["on_primary"],
+                                    shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
+                                ),
+                                on_click=lambda e: desktop_map_host.show(self.url),
+                            ),
+                            ft.OutlinedButton(
+                                content=ft.Text(btn_browser, font_family=Fonts.SANS_500),
+                                icon=ft.Icons.OPEN_IN_BROWSER,
+                                style=ft.ButtonStyle(
+                                    color=tokens["primary"],
+                                    side=ft.BorderSide(1, tokens["border_subtle"]),
+                                    shape=ft.RoundedRectangleBorder(radius=Radius.BUTTON),
+                                ),
+                                on_click=lambda e: open_target(self.url, self._get_page()),
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+        )
+
     def _build_desktop_body(self, lang: str, tokens: dict) -> ft.Control:
+        if sys.platform.startswith("linux"):
+            return self._build_linux_body(lang, tokens)
         if not desktop_map_host.is_available():
             msg = (
                 "Встроенный компонент WebView2 недоступен в этом окружении. "

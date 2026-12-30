@@ -1,8 +1,11 @@
 """
-Встроенный хост Microsoft Edge WebView2 (через pywebview / WinForms) для отображения
-интерактивной ГИС-карты прямо внутри окна Windows-приложения без запуска внешнего браузера.
+Встроенный хост ГИС-карты для настольных ОС:
+- Windows: Microsoft Edge WebView2 (через pywebview / WinForms), встроенный прямо в окно
+  приложения без запуска внешнего браузера.
+- Linux: компактный нативный процесс WebKit2GTK (assets/bin/redbook_map_view), управляемый
+  через stdin (URL / SHOW / HIDE / QUIT) без запуска внешнего браузера.
 
-На не-Windows платформах (Android / iOS / Linux / Web) модуль безопасно неактивен.
+На macOS / Android / iOS встроенная карта работает нативно через flet_webview.WebView (WKWebView/Android WebView).
 """
 
 from __future__ import annotations
@@ -11,6 +14,8 @@ import ctypes
 import json
 import os
 import shutil
+import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -70,6 +75,42 @@ def parse_map_state_from_url(url: str) -> dict:
 
 def _is_win32() -> bool:
     return sys.platform == "win32"
+
+
+def _is_linux() -> bool:
+    return sys.platform.startswith("linux")
+
+
+def _find_linux_map_helper() -> Optional[str]:
+    """Ищет скомпилированный бинарник WebKit2GTK-карты в assets/bin или PATH."""
+    try:
+        from ..utils import get_assets_dir
+
+        bundled = os.path.join(get_assets_dir(), "bin", "redbook_map_view")
+        if os.path.isfile(bundled):
+            return bundled
+    except Exception:
+        pass
+    return shutil.which("redbook_map_view")
+
+
+def _prepare_linux_helper(path: str) -> Optional[str]:
+    """Гарантирует права исполнения (+x), при read-only директории копирует в temp."""
+    try:
+        mode = os.stat(path).st_mode
+        if not (mode & stat.S_IXUSR):
+            try:
+                os.chmod(path, mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            except OSError:
+                from ..utils import get_temp_uploads_dir
+
+                dest = os.path.join(get_temp_uploads_dir(), "redbook_map_view")
+                shutil.copy2(path, dest)
+                os.chmod(dest, 0o755)
+                return dest
+        return path
+    except OSError:
+        return None
 
 
 if _is_win32():
@@ -238,9 +279,88 @@ class DesktopMapHost:
         self._last_rect: Optional[Tuple[int, int, int, int]] = None
         self._last_shown: bool = False
         self._on_escape_callback: Optional[Callable[[], None]] = None
+        self._linux_proc: Optional[subprocess.Popen] = None
+
+    def _send_linux_cmd(self, command: str) -> bool:
+        proc = self._linux_proc
+        if proc is None or proc.poll() is not None or proc.stdin is None:
+            return False
+        try:
+            proc.stdin.write((command + "\n").encode("utf-8"))
+            proc.stdin.flush()
+            return True
+        except Exception:
+            return False
+
+    def _show_linux(self, url: str) -> bool:
+        if self._linux_proc is not None and self._linux_proc.poll() is None:
+            self._send_linux_cmd(f"URL {url}")
+            return self._send_linux_cmd("SHOW")
+
+        helper = _find_linux_map_helper()
+        if not helper:
+            return False
+        exe_path = _prepare_linux_helper(helper)
+        if not exe_path:
+            return False
+
+        cmd = [exe_path, url]
+        try:
+            from ..utils import get_assets_dir
+
+            icon_path = os.path.join(get_assets_dir(), "icon.png")
+            if os.path.isfile(icon_path):
+                cmd.append(icon_path)
+        except Exception:
+            pass
+
+        try:
+            self._linux_proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+            )
+            return True
+        except Exception:
+            self._linux_proc = None
+            return False
+
+    def _hide_linux(self) -> None:
+        self._send_linux_cmd("HIDE")
+
+    def _shutdown_linux(self) -> None:
+        proc = self._linux_proc
+        self._linux_proc = None
+        if proc is None:
+            return
+        if proc.poll() is None:
+            try:
+                if proc.stdin is not None:
+                    proc.stdin.write(b"QUIT\n")
+                    proc.stdin.flush()
+                    proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=2.0)
+            except Exception:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=1.0)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
 
     def is_available(self) -> bool:
-        """Проверяет доступность Edge WebView2 / pywebview на Windows."""
+        """Проверяет доступность Edge WebView2 (Windows) или WebKit2GTK-хелпера (Linux)."""
+        if _is_linux():
+            if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+                return False
+            return _find_linux_map_helper() is not None
         if not _is_win32():
             return False
         if self._available_cache is not None:
@@ -471,6 +591,15 @@ class DesktopMapHost:
         if not self.is_available():
             return False
 
+        if _is_linux():
+            self._desired_visible = True
+            self._desired_url = url
+            self._on_escape_callback = on_escape
+            ok = self._show_linux(url)
+            if not ok:
+                self._desired_visible = False
+            return ok
+
         self._top_inset_dp = float(top_inset_dp)
         self._bottom_inset_dp = float(bottom_inset_dp)
         self._desired_visible = True
@@ -517,9 +646,12 @@ class DesktopMapHost:
             self._invoke_ui(lambda: self._on_sync_tick(None, None))
 
     def hide(self) -> None:
-        """Мгновенно скрывает окно WebView2, сохраняя карту загруженной в памяти."""
+        """Мгновенно скрывает окно карты (WebView2 / WebKit2GTK), сохраняя её в памяти."""
         self._desired_visible = False
         self._last_shown = False
+        if _is_linux():
+            self._hide_linux()
+            return
         child = self._child_hwnd
         if _is_win32() and child and _user32.IsWindow(child):
             try:
@@ -534,9 +666,12 @@ class DesktopMapHost:
                 pass
 
     def shutdown(self) -> None:
-        """Полностью завершает работу встроенного WebView2 при закрытии приложения."""
+        """Полностью завершает работу встроенного хоста карты при закрытии приложения."""
         self._desired_visible = False
         self._shutting_down = True
+        if _is_linux():
+            self._shutdown_linux()
+            return
         form = self._form
         timer = self._timer
         if form is None:

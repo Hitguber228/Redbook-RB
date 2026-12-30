@@ -206,3 +206,140 @@ def test_compute_docked_rect_dpi_scaling():
     assert compute_docked_rect(0, 0, 1600, 900, 110, 72, dpi=120) == (0, 138, 1600, 672)
     # 150% DPI (144)
     assert compute_docked_rect(20, 10, 1920, 1080, 110, 72, dpi=144) == (20, 175, 1920, 807)
+
+
+def test_macos_routes_to_native_webview_and_linux_to_desktop_host(monkeypatch):
+    """macOS открывает нативный flet_webview (WKWebView), а Linux — DesktopMapHost (WebKit2GTK)."""
+    from src import main as main_mod
+    from src.services import desktop_map_host as dmh_mod
+
+    # macOS
+    monkeypatch.setattr(main_mod.sys, "platform", "darwin")
+    mac_page = _FakePage(width=1280.0, platform=ft.PagePlatform.MACOS)
+    mac_app = RedBookApp(mac_page)
+    assert mac_app._uses_embedded_map() is True
+    assert mac_app._uses_desktop_map_host() is False
+    mac_app._select_nav_index(1)
+    mac_app._open_map("/map/index.html?theme=light&lang=ru")
+    assert isinstance(mac_app.current_view_instance, EmbeddedMapView)
+    assert mac_app.current_view_instance.use_desktop_host is False
+
+    # Linux
+    show_calls = []
+    monkeypatch.setattr(main_mod.sys, "platform", "linux")
+    monkeypatch.setattr(dmh_mod.sys, "platform", "linux")
+    monkeypatch.setattr(dmh_mod.desktop_map_host, "is_available", lambda: True)
+    monkeypatch.setattr(
+        dmh_mod.desktop_map_host,
+        "show",
+        lambda url, top_inset_dp=110.0, bottom_inset_dp=72.0, on_escape=None: show_calls.append(url) or True,
+    )
+    monkeypatch.setattr(dmh_mod.desktop_map_host, "hide", lambda: None)
+
+    lin_page = _FakePage(width=1280.0, platform=ft.PagePlatform.LINUX)
+    lin_app = RedBookApp(lin_page)
+    assert lin_app._uses_embedded_map() is True
+    assert lin_app._uses_desktop_map_host() is True
+    lin_app._select_nav_index(1)
+    lin_app._open_map("/map/index.html?theme=light&lang=ru")
+    assert isinstance(lin_app.current_view_instance, EmbeddedMapView)
+    assert lin_app.current_view_instance.use_desktop_host is True
+    lin_app._set_language("be")
+    assert len(show_calls) >= 1
+
+
+def test_linux_desktop_map_host_ipc_lifecycle(monkeypatch):
+    """Проверяет отправку команд URL/SHOW/HIDE/QUIT в дочерний WebKit2GTK-процесс на Linux."""
+    import io
+    from src.services import desktop_map_host as dmh_mod
+
+    written = []
+
+    class _FakeStdin(io.BytesIO):
+        def write(self, b):
+            written.append(b.decode("utf-8"))
+            return super().write(b)
+
+        def flush(self):
+            pass
+
+    class _FakeProc:
+        def __init__(self, args, **kwargs):
+            self.args = args
+            self.stdin = _FakeStdin()
+            self._alive = True
+
+        def poll(self):
+            return None if self._alive else 0
+
+        def wait(self, timeout=None):
+            self._alive = False
+            return 0
+
+        def terminate(self):
+            self._alive = False
+
+        def kill(self):
+            self._alive = False
+
+    host = dmh_mod.DesktopMapHost()
+    monkeypatch.setattr(dmh_mod.sys, "platform", "linux")
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.setattr(dmh_mod, "_find_linux_map_helper", lambda: "/tmp/redbook_map_view")
+    monkeypatch.setattr(dmh_mod, "_prepare_linux_helper", lambda p: p)
+    monkeypatch.setattr(dmh_mod.subprocess, "Popen", lambda args, **kw: _FakeProc(args, **kw))
+
+    assert host.is_available() is True
+    assert host.show("http://127.0.0.1:8550/map/index.html?theme=light") is True
+    assert host.show("http://127.0.0.1:8550/map/index.html?theme=dark") is True
+    host.hide()
+    host.shutdown()
+
+    assert any("URL http://127.0.0.1:8550/map/index.html?theme=dark" in w for w in written)
+    assert any(w.strip() == "SHOW" for w in written)
+    assert any(w.strip() == "HIDE" for w in written)
+    assert any(w.strip() == "QUIT" for w in written)
+
+
+def _collect_texts(control):
+    texts = []
+    if isinstance(control, ft.Text) and control.value:
+        texts.append(str(control.value))
+    content = getattr(control, "content", None)
+    if content is not None:
+        if isinstance(content, str):
+            texts.append(content)
+        else:
+            texts.extend(_collect_texts(content))
+    for child in getattr(control, "controls", None) or []:
+        texts.extend(_collect_texts(child))
+    return texts
+
+
+def test_embedded_map_view_linux_fallback_ui(monkeypatch):
+    """На Linux без WebKit2GTK показывается понятная подсказка про libwebkit2gtk-4.1-0 (не WebView2)."""
+    from src.ui.views import map_webview_view as mwv_mod
+    from src.services import desktop_map_host as dmh_mod
+
+    monkeypatch.setattr(mwv_mod.sys, "platform", "linux")
+    monkeypatch.setattr(dmh_mod.desktop_map_host, "is_available", lambda: False)
+    view_unavail = EmbeddedMapView(
+        url="http://127.0.0.1:8550/map/index.html",
+        on_back=lambda: None,
+        get_language=lambda: "ru",
+        use_desktop_host=True,
+    )
+    txt_unavail = " ".join(_collect_texts(view_unavail.content))
+    assert "libwebkit2gtk-4.1-0" in txt_unavail
+    assert "WebView2" not in txt_unavail
+
+    monkeypatch.setattr(dmh_mod.desktop_map_host, "is_available", lambda: True)
+    view_avail = EmbeddedMapView(
+        url="http://127.0.0.1:8550/map/index.html",
+        on_back=lambda: None,
+        get_language=lambda: "ru",
+        use_desktop_host=True,
+    )
+    txt_avail = " ".join(_collect_texts(view_avail.content))
+    assert "WebKitGTK" in txt_avail
+    assert "Показать окно карты" in txt_avail

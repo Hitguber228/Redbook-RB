@@ -1,0 +1,130 @@
+name: Build Desktop (Linux & macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  FLET_CLI_NO_RICH_OUTPUT: "1"
+
+jobs:
+  build-linux:
+    name: Build Linux (x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Linux build & WebKitGTK dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev \
+            libwebkit2gtk-4.1-dev libwebkit2gtk-4.1-0 \
+            libmpv-dev mpv libasound2-dev
+
+      - name: Build native WebKitGTK map helper
+        run: |
+          mkdir -p assets/bin
+          gcc -O2 -Wall -Wextra \
+            packaging/linux/redbook_map_view.c \
+            -o assets/bin/redbook_map_view \
+            $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1)
+          chmod +x assets/bin/redbook_map_view
+          file assets/bin/redbook_map_view
+          ldd assets/bin/redbook_map_view | grep -E "webkit|gtk"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run test suite
+        run: python -m pytest -v
+
+      - name: Build Flet Linux bundle
+        run: flet build linux --yes -v
+
+      - name: Package Linux tar.gz and checksum
+        run: |
+          ls -la build/linux
+          test -d build/linux
+          mkdir -p release_out
+          tar -czf release_out/RedBookBelarus-linux-x86_64.tar.gz -C build/linux .
+          cd release_out
+          sha256sum RedBookBelarus-linux-x86_64.tar.gz | tee RedBookBelarus-linux-x86_64.sha256
+          ls -lh RedBookBelarus-linux-x86_64.tar.gz
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: |
+            release_out/RedBookBelarus-linux-x86_64.tar.gz
+            release_out/RedBookBelarus-linux-x86_64.sha256
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run test suite
+        run: python -m pytest -v
+
+      - name: Build Flet macOS bundle
+        run: flet build macos --yes -v
+
+      - name: Verify Info.plist & package macOS zip
+        run: |
+          APP_PATH=$(find build/macos -maxdepth 3 -name "*.app" -type d | head -n 1)
+          echo "Found app bundle: $APP_PATH"
+          test -n "$APP_PATH"
+          plutil -p "$APP_PATH/Contents/Info.plist" | grep -A 5 -i "NSAppTransportSecurity" || true
+          mkdir -p release_out
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" release_out/RedBookBelarus-macos-arm64.zip
+          cd release_out
+          shasum -a 256 RedBookBelarus-macos-arm64.zip | tee RedBookBelarus-macos-arm64.sha256
+          ls -lh RedBookBelarus-macos-arm64.zip
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: |
+            release_out/RedBookBelarus-macos-arm64.zip
+            release_out/RedBookBelarus-macos-arm64.sha256
+          if-no-files-found: error

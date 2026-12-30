@@ -193,11 +193,43 @@ class AIScannerView(BaseViewMixin, ft.Container):
                         self._run_image_analysis(candidate)
                         return
 
-            self.status_banner = ("warning", "В буфере обмена нет картинки. Скопируйте фото (или Win+Shift+S) и нажмите снова.")
+            import sys as _sys
+
+            if _sys.platform == "darwin":
+                hotkey = "Cmd+Ctrl+Shift+4"
+            elif _sys.platform.startswith("linux"):
+                hotkey = "PrintScreen"
+            else:
+                hotkey = "Win+Shift+S"
+            self.status_banner = (
+                "warning",
+                f"В буфере обмена нет картинки. Скопируйте фото (или {hotkey}) и нажмите снова."
+                if lang == "ru"
+                else f"У буферы абмену няма выявы. Скапіруйце фота (або {hotkey}) і націсніце зноў.",
+            )
+            self._build_ui()
+            self._safe_update()
+        except NotImplementedError:
+            self.status_banner = (
+                "warning",
+                "Вставка из буфера обмена не поддерживается в этом окружении. Используйте кнопку «Выбрать файл / Галерея»."
+                if lang == "ru"
+                else "Устаўка з буфера абмену не падтрымліваецца ў гэтым асяроддзі. Выкарыстоўвайце кнопку «Выбраць файл / Галерэя».",
+            )
             self._build_ui()
             self._safe_update()
         except Exception as ex:
-            self.status_banner = ("error", f"Ошибка буфера обмена: {ex}")
+            err_msg = str(ex)
+            low_err = err_msg.lower()
+            if "xclip" in low_err or "wl-paste" in low_err or "no clipboard" in low_err:
+                hint = (
+                    "Для вставки фото из буфера на Linux установите xclip или wl-clipboard, либо выберите файл вручную."
+                    if lang == "ru"
+                    else "Для ўстаўкі фота з буфера на Linux усталюйце xclip або wl-clipboard, альбо выберыце файл уручную."
+                )
+                self.status_banner = ("warning", hint)
+            else:
+                self.status_banner = ("error", f"Ошибка буфера обмена: {err_msg}")
             self._build_ui()
             self._safe_update()
 

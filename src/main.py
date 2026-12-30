@@ -1,4 +1,5 @@
 import inspect
+import sys
 from typing import Dict, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit
 import flet as ft
@@ -187,7 +188,7 @@ class RedBookApp:
             self._nav_compact = new_compact
             self._narrow_title = new_narrow
             self._build_layout()
-        if self._embedded_map_path is not None and is_native_desktop(self.page):
+        if self._embedded_map_path is not None and self._uses_desktop_map_host():
             top_dp, bottom_dp = self._map_insets_dp(self._nav_compact)
             if self._active_embedded_map_view is not None:
                 self._active_embedded_map_view.update_insets(top_dp, bottom_dp)
@@ -195,7 +196,7 @@ class RedBookApp:
                 desktop_map_host.update_insets(top_dp, bottom_dp)
 
     def _on_disconnect(self, e=None) -> None:
-        if is_native_desktop(self.page):
+        if self._uses_desktop_map_host():
             desktop_map_host.shutdown()
 
     @staticmethod
@@ -582,7 +583,7 @@ class RedBookApp:
 
     def _get_active_view(self) -> ft.Control:
         if self._embedded_map_path is not None:
-            use_desktop = is_native_desktop(self.page)
+            use_desktop = self._uses_desktop_map_host()
             top_dp, bottom_dp = self._map_insets_dp(self._nav_compact)
             url = self._compose_embedded_map_url(self._embedded_map_path)
             if use_desktop and self._active_embedded_map_view is not None and self._active_embedded_map_view.use_desktop_host:
@@ -626,7 +627,7 @@ class RedBookApp:
         return self._get_or_create_tab_view(self.current_nav_index)
 
     def _hide_embedded_map_if_open(self) -> None:
-        if self._embedded_map_path is not None and is_native_desktop(self.page):
+        if self._embedded_map_path is not None and self._uses_desktop_map_host():
             desktop_map_host.hide()
         self._embedded_map_path = None
         self._active_embedded_map_view = None
@@ -660,6 +661,10 @@ class RedBookApp:
 
     def _is_mobile_native(self) -> bool:
         return is_mobile_native(self.page)
+
+    def _uses_desktop_map_host(self) -> bool:
+        """Windows (WebView2) и Linux (WebKit2GTK) используют DesktopMapHost; macOS — нативный WKWebView."""
+        return is_native_desktop(self.page) and sys.platform in ("win32", "linux")
 
     def _uses_embedded_map(self) -> bool:
         return is_mobile_native(self.page) or is_native_desktop(self.page)
