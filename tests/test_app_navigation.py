@@ -156,6 +156,8 @@ def test_windows_desktop_uses_embedded_map_without_browser(monkeypatch):
     show_calls = []
     browser_calls = []
 
+    monkeypatch.setattr(main_mod.sys, "platform", "win32")
+    monkeypatch.setattr(dmh_mod.sys, "platform", "win32")
     monkeypatch.setattr(dmh_mod.desktop_map_host, "is_available", lambda: True)
     monkeypatch.setattr(
         dmh_mod.desktop_map_host,
