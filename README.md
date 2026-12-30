@@ -14,16 +14,18 @@
 
 ---
 
-## Скачать готовые версии (`v1.0.1`)
+## Скачать готовые версии (`v1.0.2`)
 
-Последний минипатч для Windows доступен в **[GitHub Releases → v1.0.1](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.1)** (с контрольными суммами `SHA256SUMS.txt`). Android-сборки не менялись и остаются в релизе **[v1.0.0](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.0)**.
+Сборки для **Linux** и **macOS (Apple Silicon)** доступны в **[GitHub Releases → v1.0.2](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.2)** (вместе с общим `SHA256SUMS.txt`). Windows-версия остаётся в релизе **[v1.0.1](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.1)**, Android-версии — в **[v1.0.0](https://github.com/Hitguber228/Redbook-RB/releases/tag/v1.0.0)**.
 
 | Платформа | Файл в Releases | Размер | Назначение |
 | --- | --- | --- | --- |
+| **Linux (x86_64)** | `RedBookBelarus-linux-x86_64.tar.gz` (`v1.0.2`) | 143.2 МБ | Автономный бандл со встроенной ГИС-картой WebKit2GTK (`libwebkit2gtk-4.1-0`). |
+| **macOS Apple Silicon (arm64)** | `RedBookBelarus-macos-arm64.zip` (`v1.0.2`) | 140.9 МБ | Нативное приложение для Mac M1–M4 со встроенной ГИС-картой (`WKWebView`). |
 | **Windows 10/11 (x64)** | `RedBookBelarus.exe` (`v1.0.1`) | 230.9 МБ | Автономный файл для ПК со встроенной ГИС-картой (Edge WebView2). Python не требуется. |
 | **Android (смартфоны / планшеты)** | `redbook-arm64-v8a.apk` (`v1.0.0`) | 160.4 МБ | Установка на реальные 64-битные Android-устройства (Android 7+). |
 | **Android Emulator (ПК)** | `redbook-x86_64.apk` (`v1.0.0`) | 172.3 МБ | Запуск в эмуляторе Android Studio на Windows/Linux/macOS (`x86_64`). |
-| **Web / iPhone (iOS)** | `python run.py --web` | из исходников | Локальный веб-сервер в Wi-Fi сети; на iOS открывается в Safari как веб-приложение. |
+| **Web / iPhone (iOS)** | `python run.py --web` | из исходников | Локальный веб-сервер в Wi-Fi сети; на iOS открывается в Safari через `localhost` / IP ПК. |
 
 ---
 

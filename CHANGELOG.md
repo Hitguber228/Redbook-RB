@@ -2,6 +2,21 @@
 
 Все значимые изменения проекта фиксируются в этом файле в формате [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/) с использованием [семантического версионирования](https://semver.org/lang/ru/).
 
+## [1.0.2] - 2026-12-30
+
+Патч-релиз с официальными сборками для **Linux (`x86_64`)** и **macOS Apple Silicon (`arm64`)** со встроенной ГИС-картой прямо внутри приложения.
+
+### Added
+- Нативный хост карты WebKit2GTK для **Linux** (`packaging/linux/redbook_map_view.c`, IPC-управление через `stdin` в `src/services/desktop_map_host.py`: `URL`, `SHOW`, `HIDE`, `QUIT`, сохранение «тёплого» окна).
+- Понятная карточка управления и fallback UI в `EmbeddedMapView` для Linux (с кнопками «Показать окно карты» / «Открыть в браузере» и подсказкой про `libwebkit2gtk-4.1-0`).
+- Нативная маршрутизация карты на **macOS** в `flet_webview.WebView` (`WKWebView`) и настройки `pyproject.toml`: `target_arch = ["arm64"]`, `NSAppTransportSecurity` (`NSAllowsLocalNetworking = true`) и сетевые/файловые entitlements.
+- GitHub Actions workflow `.github/workflows/build-desktop.yml` для автоматической сборки Linux (`ubuntu-latest`) и macOS (`macos-latest`) и `.github/workflows/publish-release.yml` для серверной публикации релизов.
+- 3 новых кроссплатформенных теста маршрутизации, IPC и UI в `tests/test_app_navigation.py` (всего `71` тест, проходят на Windows, Linux и macOS).
+
+### Fixed
+- Кроссплатформенная обработка вставки фото из буфера обмена в `AIScannerView` (`NotImplementedError`, подсказки `xclip`/`wl-clipboard` на Linux и корректные сочетания клавиш для Windows/macOS/Linux).
+- Фикс `test_windows_desktop_uses_embedded_map_without_browser` для корректного запуска на раннере macOS.
+
 ## [1.0.1] - 2026-12-26
 
 Минипатч для Windows-версии: встроенная ГИС-карта прямо внутри окна приложения и оптимизация рендера Leaflet.

@@ -66,7 +66,46 @@ adb install -r build\apk\redbook-x86_64.apk
 
 ---
 
-## 3. Web / iPhone (iOS PWA)
+## 3. Linux Desktop (`x86_64`)
+
+Официальный бандл собирается в GitHub Actions (`.github/workflows/build-desktop.yml`) вместе с нативным окном ГИС-карты `assets/bin/redbook_map_view` (WebKit2GTK 4.1).
+
+Запуск готового архива `RedBookBelarus-linux-x86_64.tar.gz` (Ubuntu 22.04+ / Debian 12+):
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-0
+mkdir -p redbook && tar -xzf RedBookBelarus-linux-x86_64.tar.gz -C redbook
+cd redbook && ./redbook
+```
+
+Локальная сборка из исходников:
+```bash
+sudo apt-get install -y gcc clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libwebkit2gtk-4.1-dev libmpv-dev mpv libasound2-dev
+mkdir -p assets/bin
+gcc -O2 -Wall -Wextra packaging/linux/redbook_map_view.c -o assets/bin/redbook_map_view $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1)
+chmod +x assets/bin/redbook_map_view
+flet build linux --yes -v
+```
+
+Для вставки фото из буфера обмена (`Ctrl+V`) на Linux установите `xclip` или `wl-clipboard`. Пользовательские данные сохраняются в `~/.redbook_belarus`.
+
+---
+
+## 4. macOS Apple Silicon (`arm64`)
+
+Официальный бандл для Mac на чипах M1–M4 собирается в GitHub Actions (`macos-latest`). Встроенная ГИС-карта использует системный `WKWebView` (`flet_webview`) с разрешённым локальным сетевым трафиком (`NSAllowsLocalNetworking = true`).
+
+Запуск готового архива `RedBookBelarus-macos-arm64.zip`:
+1. Распакуйте архив и перенесите `Красная книга РБ.app` в `/Applications`.
+2. При первом запуске без платной подписи Apple Developer нажмите правой кнопкой по приложению → **Открыть** (или выполните `xattr -cr "/Applications/Красная книга РБ.app"`).
+
+Локальная сборка из исходников на macOS:
+```bash
+flet build macos --arch arm64 --yes -v
+```
+
+---
+
+## 5. Web / iPhone (iOS PWA)
 
 Для запуска на iPhone или коллективной работы в классе по локальной сети:
 
@@ -74,4 +113,4 @@ adb install -r build\apk\redbook-x86_64.apk
 python run.py --web
 ```
 
-Откройте выведенный в консоли адрес `http://<IP-адрес-ПК>:8550` в Safari на iPhone и при желании добавьте страницу на экран «Домой».
+Откройте выведенный в консоли адрес `http://<IP-адрес-ПК>:8550` (или `localhost` на локальном сервере) в Safari на iPhone и при желании добавьте страницу на экран «Домой».

@@ -1,0 +1,70 @@
+name: Publish Desktop Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Workflow run ID containing linux-x86_64 and macos-arm64 artifacts"
+        required: true
+        type: string
+      tag:
+        description: "Release tag (e.g. v1.0.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish release ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built artifacts from GitHub Actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release_assets
+          gh run download "${{ inputs.run_id }}" -D release_assets
+          ls -lhR release_assets
+
+      - name: Verify SHA-256 checksums and build SHA256SUMS.txt
+        run: |
+          (cd release_assets/linux-x86_64 && sha256sum -c RedBookBelarus-linux-x86_64.sha256)
+          (cd release_assets/macos-arm64 && sha256sum -c RedBookBelarus-macos-arm64.sha256)
+          LINUX_SHA=$(awk '{print $1}' release_assets/linux-x86_64/RedBookBelarus-linux-x86_64.sha256)
+          MAC_SHA=$(awk '{print $1}' release_assets/macos-arm64/RedBookBelarus-macos-arm64.sha256)
+          cat > release_assets/SHA256SUMS.txt <<EOF
+          bdb07abf1862c71d669906aaeb88b5e53d5d7bad2692869f2d0b6470b160e773  windows/RedBookBelarus.exe
+          bed359d5cc6d1bb66ba9804d1c2ef764ba22704512423c7bd79b80803b41c7b4  android/redbook-arm64-v8a.apk
+          d30741ee17a87ee18b48a32cc613f78c08e79d8a7c8a2b1e5d9bd9ced6569dab  android/redbook-x86_64.apk
+          ${LINUX_SHA}  linux/RedBookBelarus-linux-x86_64.tar.gz
+          ${MAC_SHA}  macos/RedBookBelarus-macos-arm64.zip
+          EOF
+          cat release_assets/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ inputs.tag }}" >/dev/null 2>&1; then
+            gh release upload "${{ inputs.tag }}" \
+              release_assets/linux-x86_64/RedBookBelarus-linux-x86_64.tar.gz \
+              release_assets/macos-arm64/RedBookBelarus-macos-arm64.zip \
+              release_assets/SHA256SUMS.txt \
+              --clobber
+          else
+            gh release create "${{ inputs.tag }}" \
+              release_assets/linux-x86_64/RedBookBelarus-linux-x86_64.tar.gz \
+              release_assets/macos-arm64/RedBookBelarus-macos-arm64.zip \
+              release_assets/SHA256SUMS.txt \
+              --title "RedBook Belarus ${{ inputs.tag }} (Linux & macOS)" \
+              --notes-file "docs/RELEASE_NOTES_${{ inputs.tag }}.md"
+          fi
+          gh release view "${{ inputs.tag }}"
