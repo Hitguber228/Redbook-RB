@@ -53,6 +53,9 @@ usesCleartextTraffic = "true"
 [tool.flet.android.permission]
 "android.permission.INTERNET" = true
 
+[tool.flet.macos]
+target_arch = ["arm64"]
+
 [tool.flet.macos.info]
 "NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
 

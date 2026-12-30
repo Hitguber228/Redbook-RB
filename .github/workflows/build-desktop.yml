@@ -106,7 +106,7 @@ jobs:
         run: python -m pytest -v
 
       - name: Build Flet macOS bundle
-        run: flet build macos --yes -v
+        run: flet build macos --arch arm64 --yes -v
 
       - name: Verify Info.plist & package macOS zip
         run: |
